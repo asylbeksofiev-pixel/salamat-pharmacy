@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { env } from "@/server/env";
+import { PRIVATE_PATHS } from "@/lib/private-paths";
 
 export const dynamic = "force-dynamic";
 
@@ -8,9 +9,8 @@ export default function robots(): MetadataRoute.Robots {
     // Staging / pre-launch: nothing is indexed until ALLOW_INDEXING=true.
     return { rules: [{ userAgent: "*", disallow: "/" }] };
   }
-  const privatePaths = ["/admin", "/api/", "/cart", "/checkout", "/order/", "/favorites", "/search", "/kk/cart", "/kk/checkout", "/kk/order/", "/kk/favorites", "/kk/search"];
   return {
-    rules: [{ userAgent: "*", allow: "/", disallow: privatePaths }],
+    rules: [{ userAgent: "*", allow: "/", disallow: PRIVATE_PATHS }],
     sitemap: `${env.appUrl}/sitemap.xml`,
     host: env.appUrl,
   };

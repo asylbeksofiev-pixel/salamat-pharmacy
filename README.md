@@ -87,8 +87,8 @@ npm run db:demo
 |---|---|---|
 | `npm run typecheck` | TypeScript | без ошибок |
 | `npm run lint` | ESLint (next/core-web-vitals, react-hooks) | 0 ошибок, 0 предупреждений |
-| `npm test` | Vitest: модульные и интеграционные тесты на PostgreSQL (`salamat_test`) | 180/180 |
-| `npm run test:e2e` | Playwright на production-сборке с демо-данными (`salamat_e2e_test`, порт 3100): сценарии + 20 проверок axe-core (WCAG 2.1 AA) | 48/48 |
+| `npm test` | Vitest: модульные и интеграционные тесты на PostgreSQL (`salamat_test`) | 189/189 |
+| `npm run test:e2e` | Playwright на production-сборке с демо-данными (`salamat_e2e_test`, порт 3100): сценарии + 20 проверок axe-core (WCAG 2.1 AA) | 49/49 |
 | `npm run build` | production-сборка | успешно |
 
 Тестовые базы пересоздаются при каждом запуске; скрипты отказываются трогать базу, в имени которой нет `test`.
@@ -176,6 +176,7 @@ docs/                аудит источников, дизайн-систем�
 * `docs/catalog-products.md` — каталог из таблицы `pharmacy_products`: API, поиск, индексы, будущие столбцы
 * `docs/data-import.md` — формат файла, правила сопоставления, API учётной системы
 * `docs/launch-checklist.md` — что нужно для запуска и результаты проверок
+* `docs/security-audit-2026-11-27.md` — аудит безопасности и конфиденциальности, исправления и действия владельца
 * `docs/promo-banners.md` — куда положить баннеры акций и как их подключить
 
 ## Развёртывание (GitHub + Vercel)

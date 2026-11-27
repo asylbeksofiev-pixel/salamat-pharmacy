@@ -7,6 +7,8 @@ import { bool, guarded, str } from "@/server/admin/guard";
 import { done, fail } from "@/server/admin/action-state";
 import { hashPassword, passwordProblems } from "@/server/auth/password";
 import { ROLE_CODES, type Role } from "@/server/auth/permissions";
+import { currentSessionTokenHash } from "@/server/auth/session";
+import { sessionRevocationWhere } from "@/server/auth/session-revocation";
 
 function readRoles(fd: FormData): Role[] {
   return fd.getAll("roles").map(String).filter((r): r is Role => (ROLE_CODES as readonly string[]).includes(r));
@@ -57,6 +59,8 @@ export const updateStaff = guarded("staff.manage", async (user, id: string, _pre
     const problem = passwordProblems(password);
     if (problem) return fail(problem);
   }
+  const currentHash = id === user.id ? await currentSessionTokenHash() : null;
+  const passwordHash = password ? await hashPassword(password) : null;
   await prisma.$transaction(async (tx) => {
     await tx.adminUserRole.deleteMany({ where: { adminUserId: id } });
     await tx.adminUserRole.createMany({ data: roleRows.map((r) => ({ adminUserId: id, roleId: r.id })) });
@@ -64,10 +68,12 @@ export const updateStaff = guarded("staff.manage", async (user, id: string, _pre
     if (pharmacyIds.length) await tx.adminUserPharmacy.createMany({ data: pharmacyIds.map((pharmacyId) => ({ adminUserId: id, pharmacyId })) });
     await tx.adminUser.update({
       where: { id },
-      data: { name: str(fd, "name").slice(0, 120) || target.name, isActive, ...(password ? { passwordHash: await hashPassword(password), failedLoginCount: 0, lockedUntil: null } : {}) },
+      data: { name: str(fd, "name").slice(0, 120) || target.name, isActive, ...(passwordHash ? { passwordHash, failedLoginCount: 0, lockedUntil: null } : {}) },
     });
-    // Role or status changes end existing sessions so they take effect immediately.
-    await tx.adminSession.deleteMany({ where: { adminUserId: id, ...(id === user.id ? { NOT: { adminUserId: user.id } } : {}) } });
+    // Role, status or password changes end existing sessions so they take effect immediately. Editing oneself
+    // keeps only the current session (the previous condition here matched nothing, so a password change left
+    // every other session of one's own account alive).
+    await tx.adminSession.deleteMany({ where: sessionRevocationWhere(id, user.id, currentHash) });
     await audit(user.id, "staff.update", "AdminUser", id, `${target.email}: роли ${roles.join(", ")}${isActive ? "" : ", деактивирован"}${password ? ", пароль изменён" : ""}`, { roles, pharmacyIds, isActive }, tx);
   });
   revalidatePath("/admin/staff");

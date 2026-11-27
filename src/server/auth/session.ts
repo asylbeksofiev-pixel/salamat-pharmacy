@@ -33,6 +33,12 @@ export async function createSession(adminUserId: string): Promise<void> {
   });
 }
 
+/** Hash of the session token in this request's cookie (to keep the current session when revoking others). */
+export async function currentSessionTokenHash(): Promise<string | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  return token && token.length <= 100 ? hashToken(token) : null;
+}
+
 export async function destroySession(): Promise<void> {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;

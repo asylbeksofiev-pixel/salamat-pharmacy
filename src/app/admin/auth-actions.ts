@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/server/db";
 import { createSession, destroySession, getCurrentStaff } from "@/server/auth/session";
-import { verifyPassword } from "@/server/auth/password";
+import { DUMMY_PASSWORD_HASH, verifyPassword } from "@/server/auth/password";
 import { rateLimit } from "@/server/rate-limit";
 import { currentClientHash } from "@/server/request";
 import { audit } from "@/server/audit";
@@ -10,7 +10,7 @@ import { fail, type ActionState } from "@/server/admin/action-state";
 
 const MAX_FAILS = 5;
 const LOCK_MINUTES = 15;
-
+const LOGIN_FAILED_MESSAGE = `Неверный e-mail или пароль. После ${MAX_FAILS} неудачных попыток вход блокируется на ${LOCK_MINUTES} минут.`;
 export async function loginAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const email = String(fd.get("email") ?? "").trim().toLowerCase().slice(0, 200);
   const password = String(fd.get("password") ?? "").slice(0, 200);
@@ -19,13 +19,13 @@ export async function loginAction(_prev: ActionState, fd: FormData): Promise<Act
   if (!(await rateLimit(`login:${client}`, 20, 900))) return fail("Слишком много попыток входа. Подождите 15 минут.");
 
   const user = await prisma.adminUser.findUnique({ where: { email } });
-  // Same message for unknown e-mail and wrong password.
-  const generic = fail("Неверный e-mail или пароль");
-  if (!user || !user.isActive) {
-    await verifyPassword(password, "scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA==$AAAA"); // equalise timing
+  // One message for an unknown e-mail, a wrong password and a locked account: a different answer for a locked
+  // account would tell a stranger that the e-mail belongs to a staff member.
+  const generic = fail(LOGIN_FAILED_MESSAGE);
+  if (!user || !user.isActive || (user.lockedUntil && user.lockedUntil > new Date())) {
+    await verifyPassword(password, DUMMY_PASSWORD_HASH); // equalise timing
     return generic;
   }
-  if (user.lockedUntil && user.lockedUntil > new Date()) return fail(`Учётная запись временно заблокирована после ${MAX_FAILS} неудачных попыток. Повторите позже.`);
   const ok = await verifyPassword(password, user.passwordHash);
   if (!ok) {
     const fails = user.failedLoginCount + 1;

@@ -11,6 +11,12 @@ function scrypt(password: string, salt: Buffer, keylen: number, opts: ScryptOpti
   );
 }
 
+/**
+ * Never matches any password; checked against when the account is missing, inactive or locked, so those answers
+ * take as long as a real check (same N, r, p and 64-byte key length as hashPassword).
+ */
+export const DUMMY_PASSWORD_HASH = `scrypt$${N}$${R}$${P}$${"A".repeat(22)}==$${"A".repeat(86)}==`;
+
 /** Format: scrypt$N$r$p$saltB64$hashB64 */
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
