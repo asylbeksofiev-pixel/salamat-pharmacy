@@ -1,7 +1,26 @@
 "use client";
-import { Icon } from "../icons";
 import { cn } from "../ui/cn";
 import { setLowVision, useLowVision } from "@/lib/client/low-vision";
+
+/**
+ * Eye that opens and closes: the upper lid flips from an arch to a downward curve, the pupil shrinks away and the
+ * lashes appear (styles: .sal-eye in globals.css; no motion under prefers-reduced-motion). The shapes differ
+ * between the states, so the state is readable without colour.
+ */
+function AnimatedEye({ open }: { open: boolean }) {
+  return (
+    <svg className="sal-eye" data-open={open ? "" : undefined} width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path className="sal-eye-lower" d="M2.5 12C6 18.2 18 18.2 21.5 12" vectorEffect="non-scaling-stroke" />
+      <path className="sal-eye-upper" d="M2.5 12C6 5.8 18 5.8 21.5 12" vectorEffect="non-scaling-stroke" />
+      <circle className="sal-eye-pupil" cx="12" cy="12" r="3" />
+      <g className="sal-eye-lashes">
+        <path d="M5.5 13.8 4.3 16.2" />
+        <path d="M12 14.8v2.6" />
+        <path d="m18.5 13.8 1.2 2.4" />
+      </g>
+    </svg>
+  );
+}
 
 /**
  * Header button for the low-vision mode. The state is shown by the icon's shape (closed eye = off, open eye = on)
@@ -23,7 +42,7 @@ export function LowVisionToggle({ enableLabel, disableLabel, className }: { enab
         className,
       )}
     >
-      <Icon name={on ? "eyeOpen" : "eyeClosed"} />
+      <AnimatedEye open={on} />
     </button>
   );
 }

@@ -17,7 +17,8 @@ test.describe("low-vision mode", () => {
     const box = (await btn.boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
-    const closedEye = await btn.locator("svg").innerHTML();
+    const eyeOpen = () => btn.locator("svg").evaluate((e) => e.hasAttribute("data-open"));
+    expect(await eyeOpen()).toBe(false);
     expect(await rootSize(page)).toBe(16);
 
     for (let i = 0; i < 3; i++) {
@@ -26,14 +27,14 @@ test.describe("low-vision mode", () => {
       await expect(btn).toHaveAccessibleName("Выключить режим для слабовидящих");
       await expect(page.locator("html")).toHaveAttribute("data-low-vision", "on");
       expect(await rootSize(page)).toBeGreaterThan(16);
-      expect(await btn.locator("svg").innerHTML()).not.toBe(closedEye);
+      expect(await eyeOpen()).toBe(true);
       expect(await stored(page)).toBe("1");
 
       await btn.click();
       await expect(btn).toHaveAttribute("aria-pressed", "false");
       await expect(page.locator("html")).not.toHaveAttribute("data-low-vision", /.*/);
       expect(await rootSize(page)).toBe(16);
-      expect(await btn.locator("svg").innerHTML()).toBe(closedEye);
+      expect(await eyeOpen()).toBe(false);
       expect(await stored(page)).toBeNull();
     }
   });
