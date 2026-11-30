@@ -6,6 +6,7 @@ import { can, ROLE_LABELS, type Permission } from "@/server/auth/permissions";
 import { logoutAction } from "../auth-actions";
 import { Icon, type IconName } from "@/components/icons";
 import { AdminNavLink } from "@/components/admin/AdminNavLink";
+import { LowVisionToggle } from "@/components/site/LowVisionToggle";
 
 const NAV: { href: string; label: string; icon: IconName; perm: Permission }[] = [
   { href: "/admin", label: "Обзор", icon: "home", perm: "dashboard.view" },
@@ -60,6 +61,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
             <Icon name="external" size={16} /> Открыть сайт
           </Link>
           <div className="ml-auto flex items-center gap-3">
+            <LowVisionToggle enableLabel="Включить режим для слабовидящих" disableLabel="Выключить режим для слабовидящих" />
             <div className="text-right leading-tight">
               <p className="text-sm font-semibold">{user.name}</p>
               <p className="text-xs text-muted">{user.roles.map((r) => ROLE_LABELS[r]).join(", ")}</p>

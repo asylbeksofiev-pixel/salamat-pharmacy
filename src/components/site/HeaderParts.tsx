@@ -270,7 +270,7 @@ export function MobileMenu({ categories }: { categories: MenuCategory[] }) {
   ];
   return (
     <>
-      <a href={href("/catalog")} {...enhancedButton(() => setOpen(true))} className="grid size-11 place-items-center rounded-[var(--radius-md)] text-ink hover:bg-surface md:hidden" aria-label={t.common.menu} aria-haspopup="dialog">
+      <a href={href("/catalog")} {...enhancedButton(() => setOpen(true))} className="grid size-11 shrink-0 place-items-center rounded-[var(--radius-md)] text-ink hover:bg-surface md:hidden" aria-label={t.common.menu} aria-haspopup="dialog">
         <Icon name="menu" />
       </a>
       <Drawer open={open} onClose={() => setOpen(false)} title={t.common.menu} closeLabel={t.common.closeMenu} side="left">
@@ -360,7 +360,7 @@ export function MobileBottomNav() {
   }, []);
   return (
     <nav ref={navRef} aria-label={t.common.menu} style={{ viewTransitionName: "bottom-nav" }} className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" lang={locale}>
-      <ul className={cn("grid", items.length === 5 ? "grid-cols-5" : "grid-cols-4")}>
+      <ul className={cn("sal-bn grid", items.length === 5 ? "grid-cols-5" : "grid-cols-4")}>
         {items.map((it, i) => {
           const active = i === activeIndex;
           const on = i === lit;
@@ -393,7 +393,7 @@ export function MobileBottomNav() {
                   </span>
                   {it.badge ? <span key={`count-${it.badge}`} className="sal-badge-bump absolute -top-1 right-1 grid min-w-4.5 place-items-center rounded-full bg-accent-500 px-1 text-[0.62rem] leading-[1.125rem] font-bold text-white" aria-hidden="true">{it.badge}</span> : null}
                 </span>
-                <span className={cn("max-w-full truncate px-0.5", on && "font-semibold")}>{it.label}</span>
+                <span className={cn("sal-bn-label max-w-full truncate px-0.5", on && "font-semibold")}>{it.label}</span>
                 {it.href === "/cart" && it.badge ? <span className="sr-only">. {fmt(t.header.cartSummary, { summary: cartSummary(t, locale, totals) })}</span> : null}
               </Link>
             </li>

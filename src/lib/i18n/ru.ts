@@ -45,6 +45,8 @@ const ru = {
     more: "Подробнее",
     city: "Город",
     language: "Язык",
+    lowVisionEnable: "Включить режим для слабовидящих",
+    lowVisionDisable: "Выключить режим для слабовидящих",
     yes: "Да",
     no: "Нет",
     cancel: "Отмена",

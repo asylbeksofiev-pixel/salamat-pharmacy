@@ -180,7 +180,8 @@ export function SearchBox({
       <label htmlFor={`${idPrefix}-${uid}`} className="sr-only">
         {t.header.searchLabel}
       </label>
-      <div className="relative">
+      <div className="sal-search-row relative">
+        <div className="sal-search-field relative">
         <Icon name="search" size={20} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
         <input
           id={`${idPrefix}-${uid}`}
@@ -240,6 +241,7 @@ export function SearchBox({
             size === "lg" ? "h-14 text-[1.05rem]" : "h-12 text-base",
           )}
         />
+        </div>
         <button
           type="submit"
           aria-busy={pending || undefined}

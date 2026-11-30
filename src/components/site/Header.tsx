@@ -5,6 +5,7 @@ import { localizedPath } from "@/lib/i18n";
 import { formatPhone, telHref } from "@/lib/format";
 import { Icon } from "../icons";
 import { HeaderSearch } from "./SearchBox";
+import { LowVisionToggle } from "./LowVisionToggle";
 import { CatalogMenu, HeaderCounters, LanguageSwitcher, MobileMenu, PharmacyChip, type MenuCategory } from "./HeaderParts";
 
 export function Header({ locale, t, categories, helpline, cityName }: { locale: Locale; t: Dictionary; categories: MenuCategory[]; helpline: string; cityName: string }) {
@@ -12,7 +13,7 @@ export function Header({ locale, t, categories, helpline, cityName }: { locale: 
   return (
     <header style={{ viewTransitionName: "site-header" }} className="relative z-40 border-b border-line bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85 md:sticky md:top-0">
       <div className="hidden border-b border-line md:block">
-        <div className="container-page flex h-10 items-center justify-between gap-6 text-sm">
+        <div className="container-page flex h-11 items-center justify-between gap-6 text-sm">
           <div className="flex items-center gap-5">
             <span className="flex items-center gap-1.5 text-ink-soft" title={t.header.otherCitiesSoon}>
               <Icon name="pin" size={16} className="text-brand-600" />
@@ -34,6 +35,7 @@ export function Header({ locale, t, categories, helpline, cityName }: { locale: 
               <span className="sr-only">{t.common.helpline}: </span>
               {formatPhone(helpline)}
             </a>
+            <LowVisionToggle enableLabel={t.common.lowVisionEnable} disableLabel={t.common.lowVisionDisable} />
             <LanguageSwitcher />
           </div>
         </div>
@@ -51,7 +53,8 @@ export function Header({ locale, t, categories, helpline, cityName }: { locale: 
         <div className="ml-auto hidden xl:block">
           <PharmacyChip />
         </div>
-        <div className="ml-auto md:ml-0">
+        <div className="ml-auto flex items-center gap-1 md:ml-0">
+          <LowVisionToggle className="md:hidden" enableLabel={t.common.lowVisionEnable} disableLabel={t.common.lowVisionDisable} />
           <HeaderCounters />
         </div>
       </div>

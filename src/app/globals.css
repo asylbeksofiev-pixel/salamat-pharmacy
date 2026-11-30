@@ -948,3 +948,147 @@ html,
 body {
   overflow-x: clip;
 }
+
+/* ---------- Low-vision mode ----------
+   Switched by the eye button in the header (src/lib/client/low-vision.ts); <html data-low-vision="on">.
+   Everything here is unlayered on purpose: it wins over Tailwind utility classes without !important.
+   1. Scale: type, spacing and tap targets are all in rem, so one root size enlarges them together and the
+      hierarchy (h1 > h2 > body > captions) stays intact. Breakpoints are fixed in rem of the *browser* size,
+      so layouts switch at the same screen widths and long words are allowed to wrap instead of overflowing.
+   2. Colour: darker secondary text, borders and brand green (all pass WCAG AA/AAA on white).
+   3. Focus: a thick dark ring with a white gap, visible on light and on dark green blocks.
+   No animation is added; the existing prefers-reduced-motion rules still apply. */
+html[data-low-vision="on"] {
+  font-size: 125%;
+
+  --color-ink: #0b160f;
+  --color-ink-soft: #1c2a21;
+  --color-muted: #38463d; /* 9.6:1 on white */
+  --color-line: #84948a; /* 3.1:1: card and divider lines stay visible */
+  --color-line-strong: #566a5d; /* 5.6:1: borders of fields and buttons */
+  --color-brand-600: #00662f; /* 7.4:1 with white */
+  --color-brand-700: #004d23;
+  --color-accent-500: #c8161d;
+  --color-accent-600: #a3121a;
+  --color-warn-700: #6b4600;
+  --color-info-700: #17497c;
+
+  /* Looser lines for every Tailwind text size and leading utility. */
+  --text-xs--line-height: 1.6;
+  --text-sm--line-height: 1.6;
+  --text-base--line-height: 1.65;
+  --text-lg--line-height: 1.55;
+  --text-xl--line-height: 1.45;
+  --text-2xl--line-height: 1.4;
+  --text-3xl--line-height: 1.3;
+  --text-4xl--line-height: 1.25;
+  --leading-tight: 1.3;
+  --leading-snug: 1.45;
+  --leading-normal: 1.65;
+  --leading-relaxed: 1.8;
+}
+html[data-low-vision="on"] body {
+  line-height: 1.65;
+  letter-spacing: 0.01em;
+}
+/* Bigger gaps between blocks of content. */
+html[data-low-vision="on"] .prose-salamat {
+  line-height: 1.8;
+  max-width: 62ch;
+}
+/* Nothing may stick out of its box: long Kazakh words, prices and names wrap instead. */
+html[data-low-vision="on"] body {
+  overflow-wrap: break-word;
+}
+html[data-low-vision="on"] :where(h1, h2, h3, h4, p, li, a, label, dt, dd, th, td) {
+  overflow-wrap: anywhere;
+}
+/* The smallest captions (0.6–0.7 rem) get a readable floor. */
+html[data-low-vision="on"] :is([class*="text-[0.6"], [class*="text-[0.7"]) {
+  font-size: 0.8125rem;
+}
+/* Buttons and links may take two lines, and stay at least 44 CSS px high even though text is larger. */
+html[data-low-vision="on"] :is(a, button, summary, [role="button"]):not([class*="size-"]),
+html[data-low-vision="on"] :is(select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"])) {
+  height: auto;
+  min-height: 2.75rem;
+}
+html[data-low-vision="on"] :is(a, button, summary, [role="button"]):not(.sr-only) {
+  white-space: normal;
+}
+html[data-low-vision="on"] textarea {
+  min-height: 7rem;
+}
+/* Fields and buttons: clear borders. */
+html[data-low-vision="on"] :is(input, select, textarea):not([type="checkbox"], [type="radio"]) {
+  border-width: 2px;
+  border-color: var(--color-line-strong);
+}
+html[data-low-vision="on"] :is(input[type="checkbox"], input[type="radio"]) {
+  border-color: var(--color-ink-soft);
+}
+html[data-low-vision="on"] ::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+/* Links inside running text are always underlined. */
+html[data-low-vision="on"] :is(p, li, dd) a:not([class*="rounded"]) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+/* Keyboard focus: dark ring + white gap, works on white and on dark green. */
+html[data-low-vision="on"] :is(a, button, summary, select, textarea, input, [tabindex], [role="button"]):focus-visible,
+html[data-low-vision="on"] :is(select, textarea, input):focus {
+  outline: 4px solid #0b160f;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff;
+}
+/* Labels that are cut off with "…" in the normal view wrap here (selects are native controls and stay as they are). */
+html[data-low-vision="on"] .truncate:not(select) {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+html[data-low-vision="on"] :is(a, button, summary, [role="button"]):not([class*="size-"]) {
+  min-width: 2.75rem;
+}
+html[data-low-vision="on"] .sal-ph-mark {
+  width: 22%;
+}
+/* Bottom bar on phones: five labels of this size do not fit in one row, so it takes two rows of three. */
+@media (max-width: 39.99rem) {
+  html[data-low-vision="on"] .sal-bn {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  html[data-low-vision="on"] .sal-bn-label {
+    text-align: center;
+    line-height: 1.25;
+  }
+}
+/* Phones: the search button goes under the field, so the placeholder and the typed query have the full width. */
+@media (max-width: 39.99rem) {
+  html[data-low-vision="on"] .sal-search-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  html[data-low-vision="on"] .sal-search-row .sal-search-input {
+    padding-right: 0.75rem;
+  }
+  html[data-low-vision="on"] .sal-search-row .sal-search-submit {
+    position: static;
+    --tw-translate-y: 0px;
+    width: 100%;
+  }
+  html[data-low-vision="on"] .sal-toolbar > * {
+    flex: 1 1 100%;
+  }
+  html[data-low-vision="on"] .sal-toolbar button {
+    width: 100%;
+    justify-content: center;
+  }
+  html[data-low-vision="on"] .sal-bn a {
+    font-size: 0.72rem;
+    padding-inline: 0;
+  }
+}

@@ -49,6 +49,8 @@ const kk: Dictionary = {
     more: "Толығырақ",
     city: "Қала",
     language: "Тіл",
+    lowVisionEnable: "Көру қабілеті төмен адамдарға арналған режимді қосу",
+    lowVisionDisable: "Көру қабілеті төмен адамдарға арналған режимді өшіру",
     yes: "Иә",
     no: "Жоқ",
     cancel: "Бас тарту",

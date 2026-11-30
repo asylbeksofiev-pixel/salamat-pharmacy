@@ -15,6 +15,7 @@ import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
 import { MobileBottomNav } from "@/components/site/HeaderParts";
 import { Icon } from "@/components/icons";
+import { LowVisionInit } from "@/components/site/LowVisionInit";
 
 export const dynamic = "force-dynamic";
 
@@ -81,8 +82,9 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
   const cityName = city ? localizedCityName(locale, city.slug, city.nameRu, city.nameKk) : t.header.cityAstana;
 
   return (
-    <html lang={localeTags[locale]} className="h-full" data-scroll-behavior="smooth">
+    <html lang={localeTags[locale]} className="h-full" data-scroll-behavior="smooth" suppressHydrationWarning>
       <body className="flex min-h-full flex-col">
+        <LowVisionInit />
         <a href="#main" className="sr-only z-[100] rounded-md bg-brand-700 px-4 py-2 font-semibold text-white focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
           {t.common.skipToContent}
         </a>

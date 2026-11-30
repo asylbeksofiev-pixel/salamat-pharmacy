@@ -17,7 +17,7 @@ export function ProductPlaceholder({ alt, label, className, compact = false, asp
       role="img"
       aria-label={label ? `${alt}. ${label}` : alt}
     >
-      <span className={cn("relative block opacity-30 grayscale-[35%]", compact ? "w-[46%]" : "w-[30%] max-w-24")} aria-hidden="true">
+      <span className={cn("sal-ph-mark relative block opacity-30 grayscale-[35%]", compact ? "w-[46%]" : "w-[30%] max-w-24")} aria-hidden="true">
         <Image src="/brand/salamat-mark.png" alt="" width={200} height={200} sizes="96px" className="h-auto w-full" />
       </span>
       {label && !compact ? <span className="px-3 text-center text-[0.72rem] leading-tight font-medium text-muted">{label}</span> : null}

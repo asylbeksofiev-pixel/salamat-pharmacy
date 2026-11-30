@@ -49,6 +49,8 @@ const en: Dictionary = {
     more: "Learn more",
     city: "City",
     language: "Language",
+    lowVisionEnable: "Turn on low-vision mode",
+    lowVisionDisable: "Turn off low-vision mode",
     yes: "Yes",
     no: "No",
     cancel: "Cancel",

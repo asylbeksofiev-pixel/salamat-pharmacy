@@ -45,6 +45,9 @@ const paths = {
   shield: <path d="M12 3.5 5 6v5.5c0 4.4 3 7.6 7 9 4-1.4 7-4.6 7-9V6l-7-2.5Z" />,
   history: <><path d="M4 12a8 8 0 1 0 2.4-5.7" /><path d="M4 4.5v4h4" /><path d="M12 8v4l3 2" /></>,
   settings: <><circle cx="12" cy="12" r="3" /><path d="M12 3.5v2.2M12 18.3v2.2M20.5 12h-2.2M5.7 12H3.5M18 6l-1.6 1.6M7.6 16.4 6 18M18 18l-1.6-1.6M7.6 7.6 6 6" /></>,
+  // Low-vision mode: open eye = on, eye with a closed lid and lashes = off (shape, not only colour, shows the state).
+  eyeOpen: <><path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="3" /></>,
+  eyeClosed: <><path d="M3 9.5c2.2 3.6 5.3 5.3 9 5.3s6.8-1.7 9-5.3" /><path d="M12 14.8v3.2" /><path d="m6.6 13.4-1.7 2.4" /><path d="m17.4 13.4 1.7 2.4" /></>,
   box: <><path d="m12 3.5 8 4v9l-8 4-8-4v-9l8-4Z" /><path d="m4 7.5 8 4 8-4" /><path d="M12 11.5v9" /></>,
   // Category marks
   pill: <><rect x="3.8" y="8.7" width="16.4" height="6.6" rx="3.3" transform="rotate(-45 12 12)" /><path d="m9.7 9.7 4.6 4.6" /></>,

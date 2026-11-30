@@ -255,7 +255,7 @@ export function CatalogItemsView({
               {/* No product counts on the site (by request): search, filters, sorting and pagination stay. */}
               <span aria-hidden="true" />
               {filters ? (
-                <div className="flex w-full items-center gap-2 sm:w-auto">
+                <div className="sal-toolbar flex w-full flex-wrap items-center gap-2 sm:w-auto">
                   <div className="lg:hidden">
                     <ItemFilters
                       basePath={basePath}
