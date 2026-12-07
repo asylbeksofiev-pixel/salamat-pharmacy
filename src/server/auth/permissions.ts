@@ -14,6 +14,8 @@ export const PERMISSIONS = [
   "orders.read",
   "orders.write",
   "orders.contacts",
+  /** Erase a customer's contacts on their request (docs/privacy/data-requests.md). Super Admin only by default. */
+  "orders.erase",
   "promotions.write",
   "content.write",
   "staff.manage",

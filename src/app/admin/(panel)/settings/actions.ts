@@ -26,6 +26,9 @@ export const saveSettings = guarded("settings.manage", async (user, _prev: unkno
   const deliveryEnabled = bool(fd, "deliveryEnabled");
   const deliveryTermsRu = str(fd, "deliveryTermsRu");
   if (deliveryEnabled && !deliveryTermsRu) return fail("Перед включением доставки опишите её условия (зоны, стоимость, сроки, оплата)");
+  // Unfinished requests: empty = no term approved (nothing is deleted automatically). The term is SALAMAT's decision.
+  const activeDays = optInt(fd, "activeOrderDays");
+  if (activeDays !== null && (activeDays < 7 || activeDays > 3650)) return fail("Срок для незавершённых заявок: от 7 до 3650 дней или пусто");
   const email = optStr(fd, "email");
   if (email && !z.string().email().safeParse(email).success) return fail("Некорректный e-mail компании");
   await saveSetting("helpline", { phone, verified: bool(fd, "helplineVerified"), hoursRu: optStr(fd, "helplineHoursRu") ?? undefined, hoursKk: optStr(fd, "helplineHoursKk") ?? undefined });
@@ -39,8 +42,9 @@ export const saveSettings = guarded("settings.manage", async (user, _prev: unkno
     maxQtyPerLine: Math.max(1, Math.min(99, optInt(fd, "maxQtyPerLine") ?? 10)),
     consentVersion: str(fd, "consentVersion").slice(0, 60) || current.checkout.consentVersion,
   });
-  await saveSetting("retention", { orderPiiDays: Math.max(30, Math.min(3650, optInt(fd, "orderPiiDays") ?? 180)) });
-  await audit(user.id, "settings.update", "SiteSetting", null, "Изменены настройки сайта", { offerPolicy, deliveryEnabled });
+  const retention = { orderPiiDays: Math.max(30, Math.min(3650, optInt(fd, "orderPiiDays") ?? 180)), activeOrderDays: activeDays };
+  await saveSetting("retention", retention);
+  await audit(user.id, "settings.update", "SiteSetting", null, "Изменены настройки сайта", { offerPolicy, deliveryEnabled, retention });
   revalidatePath("/admin/settings");
   return done("Настройки сохранены");
 });

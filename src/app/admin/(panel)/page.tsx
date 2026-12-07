@@ -3,7 +3,11 @@ import { requireStaffPage } from "@/server/auth/session";
 import { can, pharmacyScope } from "@/server/auth/permissions";
 import { prisma } from "@/server/db";
 import { getSettings } from "@/server/settings";
-import { emailConfigured } from "@/server/orders/notify";
+import { emailConfigured, pendingNotificationWhere } from "@/server/orders/notify";
+import { retentionRisk } from "@/server/retention";
+import { productionChecks } from "@/server/health";
+import { AdminForm } from "@/components/admin/AdminForm";
+import { resendLostNotices } from "./orders/actions";
 import { env } from "@/server/env";
 import { daysAgo, hoursAgo } from "@/server/time";
 import { PageHeader } from "@/components/admin/ui";
@@ -33,6 +37,12 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
   const staleSince = hoursAgo(settings.offerPolicy.stockStaleHours);
   const orderScope = pharmacyScope(user, "orders.read");
   const orderWhere = orderScope === "all" ? {} : { pharmacyId: { in: orderScope } };
+  const canOrders = can(user, "orders.read");
+  const [lostNotices, risk] = await Promise.all([
+    canOrders ? prisma.order.count({ where: { ...orderWhere, ...pendingNotificationWhere() } }) : Promise.resolve(0),
+    can(user, "settings.manage") ? retentionRisk() : Promise.resolve(null),
+  ]);
+  const checks = can(user, "settings.manage") && env.isProd ? productionChecks() : [];
   const [newOrders, processing, noPrice, staleStock, drafts, failedImports, rejectedRows, lastImport, unverifiedPharmacies] = await Promise.all([
     can(user, "orders.read") ? prisma.order.count({ where: { ...orderWhere, status: "NEW" } }) : Promise.resolve(0),
     can(user, "orders.read") ? prisma.order.count({ where: { ...orderWhere, status: { in: ["PROCESSING", "CONFIRMED", "READY"] } } }) : Promise.resolve(0),
@@ -51,6 +61,28 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
         {sp.denied ? <Notice tone="danger">Недостаточно прав для открытого раздела.</Notice> : null}
         {env.showDemoData ? <Notice tone="warning">Включён показ демонстрационных данных (SHOW_DEMO_DATA). Отключите перед запуском.</Notice> : null}
         {!emailConfigured() && can(user, "settings.manage") ? <Notice tone="info">E-mail-уведомления о заявках не настроены (SMTP_*, OPERATOR_EMAILS). Заявки сохраняются в базе и видны в разделе «Заявки».</Notice> : null}
+        {lostNotices ? (
+          <Notice tone="danger" title="Уведомления о заявках не отправлены">
+            <p>
+              Новых заявок без отправленного e-mail-уведомления: <b>{lostNotices}</b>.{" "}
+              <Link href="/admin/orders?notify=failed" className="underline">Открыть список</Link> — причина указана в карточке заявки.
+            </p>
+            {can(user, "orders.write") && emailConfigured() ? <AdminForm action={resendLostNotices} submitLabel="Отправить повторно" submitVariant="secondary" inline className="mt-2" /> : null}
+          </Notice>
+        ) : null}
+        {risk && risk.activeOrderDays === null && risk.unfinishedOlderThanPiiDays ? (
+          <Notice tone="warning" title="Срок хранения незавершённых заявок не утверждён">
+            Незавершённых заявок старше {risk.orderPiiDays} дн.: <b>{risk.unfinishedOlderThanPiiDays}</b>. Их контакты не обезличиваются
+            автоматически, пока SALAMAT не утвердит срок (Настройки → Хранение персональных данных). Завершите или отмените их вручную.
+          </Notice>
+        ) : null}
+        {checks.some((c) => !c.ok) ? (
+          <Notice tone="warning" title="Настройки production требуют внимания">
+            <ul className="list-disc pl-5">
+              {checks.filter((c) => !c.ok).map((c) => <li key={c.key}><b>{c.label}:</b> {c.detail}</li>)}
+            </ul>
+          </Notice>
+        ) : null}
         {unverifiedPharmacies && can(user, "pharmacies.read") ? <Notice tone="warning">Филиалов без подтверждённых сведений: {unverifiedPharmacies}. Проверьте адреса, телефоны и часы работы.</Notice> : null}
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

@@ -5,6 +5,7 @@ import { formatKzt, formatPhone, telHref } from "@/lib/format";
 import { prisma } from "@/server/db";
 import { getSettings } from "@/server/settings";
 import { ORDER_COOKIE_PREFIX } from "@/server/orders/constants";
+import { canViewOrder } from "@/server/orders/access";
 import { ButtonLink } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Feedback";
 import { Icon } from "@/components/icons";
@@ -24,9 +25,10 @@ export default async function OrderSuccessPage({ params }: PageProps<"/[locale]/
     include: { pharmacy: { select: { addressRu: true, addressKk: true, phones: true } }, items: { orderBy: { id: "asc" } } },
   });
   if (!order) notFound();
-  // Details are shown only in the browser that submitted the request (cookie set by /api/orders).
+  // Details are shown only in the browser that submitted the request: /api/orders sets a cookie with a token signed
+  // by the server; a cookie with any other value (made up by someone who knows the number) shows nothing.
   const jar = await cookies();
-  const owner = jar.has(`${ORDER_COOKIE_PREFIX}${publicId}`);
+  const owner = canViewOrder(publicId, jar.get(`${ORDER_COOKIE_PREFIX}${publicId}`)?.value);
   const settings = await getSettings();
   const phone = order.pharmacy.phones[0] ?? settings.helpline.phone;
   return (

@@ -33,6 +33,11 @@ describe("role permissions", () => {
     expect(pharmacyScope(user(["OPERATOR"]), "orders.read")).toBe("all");
     expect(pharmacyScope(user(["OPERATOR"], ["p3"]), "orders.read")).toEqual(["p3"]);
   });
+  it("only the super admin erases a customer's data on request", () => {
+    expect(can(user(["OPERATOR"]), "orders.erase")).toBe(false);
+    expect(can(user(["BRANCH_MANAGER", "CATALOG_MANAGER", "CONTENT_MANAGER"]), "orders.erase")).toBe(false);
+    expect(can(user(["SUPER_ADMIN"]), "orders.erase")).toBe(true);
+  });
   it("super admin can do everything everywhere", () => {
     const sa = user(["SUPER_ADMIN"]);
     expect(can(sa, "staff.manage")).toBe(true);

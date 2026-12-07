@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { GeocoderUnavailableError, suggestAddresses, suggestionsAvailable } from "@/server/geocode";
 import { memoryRateLimit } from "@/server/rate-limit";
-import { clientIpFrom, hashIdentifier, isSameOrigin } from "@/server/request";
+import { clientIpFrom, hashIdentifier, isSameOrigin, readJsonLimited } from "@/server/request";
 
 const body = z.object({
   q: z.string().trim().min(3).max(120),
@@ -20,7 +20,9 @@ export async function POST(req: Request) {
   if (!memoryRateLimit(`addr-suggest:${hashIdentifier(clientIpFrom(req.headers))}`, 60, 60)) {
     return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   }
-  const parsed = body.safeParse(await req.json().catch(() => null));
+  const raw = await readJsonLimited(req, 4096);
+  if (!raw.ok) return NextResponse.json({ error: "too_large" }, { status: 413 });
+  const parsed = body.safeParse(raw.value);
   if (!parsed.success) return NextResponse.json({ items: [] }, { headers: { "Cache-Control": "no-store" } });
   try {
     const items = await suggestAddresses(parsed.data.q, parsed.data.locale);

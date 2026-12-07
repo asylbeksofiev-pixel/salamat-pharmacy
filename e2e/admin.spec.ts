@@ -58,3 +58,46 @@ test("16-17. import adds products, re-import makes no duplicates, bad rows go to
   const p = await db.product.findFirstOrThrow({ where: { name: "Импортин" } });
   expect(p.publicationStatus).toBe("DRAFT");
 });
+
+test("customer data request: staff find requests by phone (not via the URL) and only a Super Admin erases them", async ({ page, browser }) => {
+  const ph = await db.pharmacy.findUniqueOrThrow({ where: { code: "SAL-01" } });
+  const publicId = `S-${String(Date.now()).slice(-4).replace(/[01]/g, "7")}-ERAS`;
+  const order = await db.order.create({
+    data: {
+      publicId, idempotencyKey: crypto.randomUUID(), customerName: "Удаляемый Покупатель", customerPhone: "+77015550011", customerComment: "после 18:00",
+      pharmacyId: ph.id, status: "PROCESSING", consentAt: new Date(), consentVersion: "e2e",
+      items: { create: [{ nameSnapshot: "Тестовый товар", quantity: 1 }] }, notes: { create: [{ body: "перезвонить Удаляемому на 87015550011" }] },
+    },
+  });
+  // An operator works with the request but has no erase button.
+  const opCtx = await browser.newContext();
+  const op = await opCtx.newPage();
+  await loginAdmin(op, "operator@salamat.local");
+  await op.goto(`/admin/orders/${order.id}`);
+  await expect(op.locator("main")).toContainText("Удаляемый Покупатель");
+  await expect(op.getByRole("button", { name: "Удалить данные покупателя" })).toHaveCount(0);
+  await opCtx.close();
+
+  await loginAdmin(page, "admin@salamat.local");
+  await page.goto("/admin/orders");
+  await page.getByText("найти заявки по телефону").click();
+  await page.getByLabel("Телефон покупателя").fill("8 701 555 00 11");
+  await page.getByRole("button", { name: "Найти" }).click();
+  await expect(page.getByRole("link", { name: publicId })).toBeVisible();
+  expect(page.url()).not.toContain("555");
+  await page.getByRole("link", { name: publicId }).click();
+  await page.getByLabel(/Номер и дата обращения/).fill("Обращение №5 от 07.12.2026");
+  await page.getByLabel("Для подтверждения введите УДАЛИТЬ").fill("УДАЛИТЬ");
+  await page.getByRole("button", { name: "Удалить данные покупателя" }).click();
+  // The form disappears with the contacts; the request card says how they were removed.
+  await expect(page.locator("main")).toContainText("обезличены");
+  await expect(page.locator("main")).toContainText("по обращению покупателя");
+  await expect(page.locator("main")).not.toContainText("Удаляемый Покупатель");
+  const after = await db.order.findUniqueOrThrow({ where: { id: order.id }, include: { notes: true } });
+  expect(after.status).toBe("CANCELLED");
+  expect(after.customerPhone).toBe("—");
+  expect(after.notes[0].body).not.toContain("5550011");
+  const log = await db.auditLog.findFirstOrThrow({ where: { action: "order.erase", entityId: order.id } });
+  expect(log.summary).toContain("Обращение №5");
+  expect(JSON.stringify(log)).not.toContain("5550011");
+});

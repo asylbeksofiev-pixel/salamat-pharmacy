@@ -5,9 +5,9 @@ import { prisma } from "@/server/db";
 import { ORDER_STATUS_LABELS_RU, ORDER_TRANSITIONS } from "@/lib/order-status";
 import { formatDateTime, formatKzt, formatPhone, telHref } from "@/lib/format";
 import { AdminForm } from "@/components/admin/AdminForm";
-import { AdminLink, Card, PageHeader, StatusPill, Table, Td, TextArea, SelectField } from "@/components/admin/ui";
+import { AdminLink, Card, Field, PageHeader, StatusPill, Table, Td, TextArea, SelectField } from "@/components/admin/ui";
 import { Notice } from "@/components/ui/Feedback";
-import { addOrderNote, changeOrderStatus } from "../actions";
+import { addOrderNote, changeOrderStatus, eraseOrderData, resendOrderNotice } from "../actions";
 
 export const metadata = { title: "Заявка" };
 
@@ -28,6 +28,9 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
   if (!order || !canAccessPharmacy(user, "orders.read", order.pharmacyId)) notFound();
   const showContacts = can(user, "orders.contacts");
   const canWrite = can(user, "orders.write");
+  const canErase = can(user, "orders.erase") && !order.anonymizedAt;
+  // Contacts are removed either by the retention term or on the customer's request (recorded in the audit log).
+  const erasedOnRequest = order.anonymizedAt ? await prisma.auditLog.findFirst({ where: { action: "order.erase", entityId: order.id }, select: { id: true } }) : null;
   const next = ORDER_TRANSITIONS[order.status];
   return (
     <div>
@@ -87,7 +90,7 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
         <div className="flex flex-col gap-5">
           <Card title="Покупатель">
             {showContacts ? (
-              order.anonymizedAt ? <p className="text-sm text-muted">Контактные данные обезличены {formatDateTime(order.anonymizedAt)} по сроку хранения.</p> : (
+              order.anonymizedAt ? <p className="text-sm text-muted">Контактные данные обезличены {formatDateTime(order.anonymizedAt)} {erasedOnRequest ? "по обращению покупателя (запись в истории изменений)" : "по сроку хранения"}.</p> : (
                 <dl className="grid gap-2 text-sm">
                   <dt className="text-muted">Имя</dt><dd className="font-semibold">{order.customerName}</dd>
                   <dt className="text-muted">Телефон</dt><dd><a className="font-semibold text-brand-700 hover:underline" href={telHref(order.customerPhone)}>{formatPhone(order.customerPhone)}</a></dd>
@@ -103,8 +106,24 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
           <Card title="Получение">
             <p className="text-sm"><b>{order.fulfillment === "PICKUP" ? "Самовывоз" : "Доставка"}</b> — {order.pharmacy.addressRu}</p>
             <p className="mt-1 text-sm text-muted">Телефон аптеки: {order.pharmacy.phones.map(formatPhone).join(", ")}</p>
-            <p className="mt-2 text-xs text-muted">Уведомление: {order.notifiedAt ? `отправлено ${formatDateTime(order.notifiedAt)}` : (order.notifyError ?? "—")}</p>
+            <p className="mt-2 text-xs text-muted">Уведомление: {order.notifiedAt ? `отправлено ${formatDateTime(order.notifiedAt)}` : (order.notifyError ?? "не отправлено")}</p>
+            {canWrite && !order.notifiedAt && !order.anonymizedAt ? (
+              <AdminForm action={resendOrderNotice.bind(null, order.id)} submitLabel="Отправить уведомление ещё раз" submitVariant="secondary" inline className="mt-2" />
+            ) : null}
           </Card>
+          {canErase ? (
+            <Card title="Обращение покупателя об удалении данных">
+              <p className="mb-3 text-sm text-ink-soft">
+                Перед удалением проверьте, что обращается сам покупатель: перезвоните на номер из заявки или получите письменное заявление
+                (порядок — docs/privacy/data-requests.md). Удаляются имя, телефон, комментарий, адрес, служебные заметки и комментарии к
+                статусам; незавершённая заявка отменяется. Отменить удаление нельзя.
+              </p>
+              <AdminForm action={eraseOrderData.bind(null, order.id)} submitLabel="Удалить данные покупателя" submitVariant="danger" resetOnSuccess>
+                <Field label="Номер и дата обращения (без телефона и e-mail)" name="reference" required placeholder="Обращение №12 от 07.12.2026" />
+                <Field label="Для подтверждения введите УДАЛИТЬ" name="confirm" required />
+              </AdminForm>
+            </Card>
+          ) : null}
           {canWrite && next.length ? (
             <Card title="Изменить статус">
               <AdminForm action={changeOrderStatus.bind(null, order.id)} submitLabel="Применить">
