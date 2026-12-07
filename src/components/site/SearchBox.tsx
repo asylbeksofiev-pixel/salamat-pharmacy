@@ -3,7 +3,7 @@
 // suggestions come from /api/search/suggest, results from the server-rendered /search page.
 // An empty focused field shows the recent searches of this browser (SearchHistoryPanel, a group of buttons right after
 // the field: Tab or ↓ reaches it); submitted queries are saved there. Suggestion requests are debounced and the previous one is cancelled, so an old answer never replaces a newer one.
-import { Suspense, useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Icon } from "../icons";
 import { cn } from "../ui/cn";
@@ -26,17 +26,13 @@ const LISTING = /^\/(?:search|catalog)(?:\/(?!item\/)[^/]+)?$/;
 /**
  * The one search field of the site (header). On the catalogue, a section and the search results it shows the current
  * query, and a new search stays on that page with its sections, filters and sort (the page goes back to 1); elsewhere
- * it opens /search. The URL is read with useSearchParams inside Suspense; the fallback is the same field without it.
+ * it opens /search.
+ *
+ * No Suspense boundary here: every page with the header is dynamically rendered (`[locale]/layout.tsx`), so
+ * useSearchParams is available during the server render. A boundary made React stream a placeholder field first and
+ * swap in the real one after the page body, which threw away anything typed in between (and the focus).
  */
 export function HeaderSearch({ idPrefix }: { idPrefix: string }) {
-  return (
-    <Suspense fallback={<SearchBox idPrefix={idPrefix} />}>
-      <HeaderSearchWithUrl idPrefix={idPrefix} />
-    </Suspense>
-  );
-}
-
-function HeaderSearchWithUrl({ idPrefix }: { idPrefix: string }) {
   const pathname = usePathname() || "/";
   const params = useSearchParams();
   const listing = LISTING.test(splitLocale(pathname).path);
@@ -95,6 +91,18 @@ export function SearchBox({
   const matchingResult = result?.q === q && result.locale === locale ? result : undefined;
   const visible = matchingResult?.items ?? [];
   const total = visible.length + 1 + (matchingResult && matchingResult.items.length === 0 && matchingResult.didYouMean ? 1 : 0); // + "did you mean" + "all results"
+
+  // On a slow connection the visitor can type before React hydrates the field. React keeps that text in the input
+  // but not in our state (no change event is replayed), so the next render would erase it. Adopt it once on mount
+  // and show the suggestions if the visitor is still in the field.
+  useLayoutEffect(() => {
+    const el = input.current;
+    if (!el || el.value === value) return;
+    setValue(el.value);
+    if (document.activeElement === el) setOpen(true);
+    // Mount only: later changes arrive through onChange.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!showList) return;

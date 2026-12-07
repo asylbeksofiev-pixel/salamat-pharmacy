@@ -43,6 +43,28 @@ test("3-4. search finds by part of the name and keeps dosages apart", async ({ p
   expect(titles.sort()).toEqual(["ПАРАЦЕТАМОЛ 200 мг №10 табл.", "Парацетамол 500 мг №10 табл.", "Парацетамол 500 мг №20 табл."].sort());
 });
 
+test("search: text typed while the page scripts are still loading gets suggestions", async ({ page }) => {
+  // A slow phone: the field is on screen before React has hydrated it.
+  await page.route("**/_next/static/chunks/**", async (route) => {
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const box = page.getByRole("combobox").first();
+  await box.fill("параЦ");
+  await expect(page.getByRole("listbox")).toContainText("Парацетамол 500 мг №20 табл.", { timeout: 20_000 });
+  await expect(box).toHaveValue("параЦ");
+});
+
+test("search: the header field comes in the first HTML with the query, not as a placeholder swapped later", async ({ request }) => {
+  const html = await (await request.get("/search?q=" + encodeURIComponent("пара"))).text();
+  // A Suspense placeholder (<template id="B:…">) before the search form means the field is replaced after the page
+  // body streams in, and text typed meanwhile is lost.
+  expect(html).not.toMatch(/<template id="B:\d+"><\/template><form role="search"/);
+  expect(html.match(/role="combobox"/g)).toHaveLength(2);
+  expect(html).toMatch(/role="combobox"[^>]*value="пара"/);
+});
+
 test("catalogue: totals, pagination, item by id, same article stays separate, no invented prices", async ({ page }) => {
   const total = Number((await db.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM public.pharmacy_products`)[0].n);
   await page.goto("/catalog");
