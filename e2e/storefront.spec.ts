@@ -114,6 +114,7 @@ test("branches: closed ones are gone, new ones are listed and mapped, nearest ph
   await expect(main.locator('a[href="tel:+77000000000"]')).toHaveCount(0);
   await expect(main.locator("article", { hasText: "пр. Туран" })).toContainText("Телефон уточняется");
   // Yandex Maps widget: one marker per listed branch; no 2GIS links anywhere on the page.
+  await page.getByRole("button", { name: "Показать карту" }).click();
   const map = page.frameLocator("iframe[title*='Яндекс']").owner();
   await expect(map).toHaveAttribute("src", /^https:\/\/yandex\.kz\/map-widget\/v1\//);
   const pts = new URL((await map.getAttribute("src"))!).searchParams.get("pt")!.split("~");
@@ -136,6 +137,29 @@ test("branches: closed ones are gone, new ones are listed and mapped, nearest ph
   await expect(map).toHaveAttribute("src", /[?&]z=16/);
   expect(await map.getAttribute("src")).not.toContain("51.115000");
   await expect(nearestBox.getByRole("link", { name: /Построить маршрут/ })).toHaveAttribute("href", /rtext=51\.115000,71\.433000~/);
+});
+
+test("map: the Yandex widget is loaded only after the visitor asks for it", async ({ page }) => {
+  // The widget page sets Yandex cookies and runs Yandex Metrica: nothing is requested from Yandex before the click.
+  const yandex: string[] = [];
+  page.on("request", (r) => {
+    if (/(^|\.)yandex\.(kz|ru|net|com)$|(^|\.)yastatic\.net$|(^|\.)mc\.yandex/.test(new URL(r.url()).hostname)) yandex.push(r.url());
+  });
+  await page.goto("/pharmacies");
+  const main = page.locator("main");
+  await expect(main.getByRole("button", { name: "Показать карту" })).toBeVisible();
+  await expect(main).toContainText("Яндекс получает ваш IP-адрес");
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await page.waitForLoadState("networkidle");
+  expect(yandex).toEqual([]);
+  // The pharmacy page waits for the click as well; the choice is remembered for this tab.
+  await page.goto("/pharmacies/mangilik-el-24");
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await page.getByRole("button", { name: "Показать карту" }).click();
+  await expect(page.locator("iframe[title*='Яндекс']")).toHaveAttribute("src", /^https:\/\/yandex\.kz\/map-widget\/v1\//);
+  await page.goto("/pharmacies");
+  await expect(page.locator("iframe[title*='Яндекс']")).toHaveAttribute("src", /^https:\/\/yandex\.kz\/map-widget\/v1\//);
+  await expect(page.getByRole("button", { name: "Показать карту" })).toHaveCount(0);
 });
 
 test("nearest by address: validation, server errors and the list sorted by distance", async ({ page, request }) => {
@@ -260,6 +284,8 @@ test("11-13. checkout re-checks prices, saves one request, operator sees it", as
   const name = `E2E ${Date.now()}`;
   await page.getByLabel("Имя").fill(name);
   await page.getByLabel("Телефон").fill("87011234567");
+  // The comment is free text: customers are asked not to put health information there.
+  await expect(page.getByLabel("Комментарий")).toHaveAccessibleDescription(/сведения о здоровье/);
   await page.locator("input[name=consent]").check();
   const submit = page.getByRole("button", { name: "Заказать" });
   await submit.dblclick();
@@ -270,6 +296,16 @@ test("11-13. checkout re-checks prices, saves one request, operator sees it", as
   expect(await db.order.count({ where: { customerName: name } })).toBe(1);
   const saved = await db.order.findUniqueOrThrow({ where: { publicId }, include: { items: true } });
   expect(saved.items[0].unitPriceKzt).toBe(290);
+  await expect(page.locator("main")).toContainText(saved.items[0].nameSnapshot);
+
+  // Someone who knows the number and makes up the cookie sees no details of the request.
+  const stranger = await browser.newContext();
+  await stranger.addCookies([{ name: `salamat_order_${publicId}`, value: "1", url: page.url().split("/order/")[0] }]);
+  const other = await stranger.newPage();
+  await other.goto(page.url());
+  await expect(other.locator("main")).toContainText(publicId);
+  await expect(other.locator("main")).not.toContainText(saved.items[0].nameSnapshot);
+  await stranger.close();
 
   const ctx = await browser.newContext();
   const admin = await ctx.newPage();
@@ -498,7 +534,11 @@ test("promotions page: current offers as cards, ended ones hidden", async ({ pag
   const main = page.locator("main");
   await expect(main.locator("article")).toHaveCount(1);
   await expect(main).toContainText("Демо: бонус за витамин D3");
-  await expect(main).toContainText(/до \d+ декабря 2026/);
+  // The demo offer ends 30 days after the demo data is loaded: the expected date is computed, not fixed.
+  const end = new Date(Date.now() + 30 * 86400_000);
+  const parts = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Almaty" }).formatToParts(end);
+  const part = (type: string) => parts.find((p) => p.type === type)!.value;
+  await expect(main).toContainText(new RegExp(`до \\d+ ${part("month")} ${part("year")}`));
   await expect(main).not.toContainText("завершённая скидка");
   await page.goto("/en/promotions");
   await expect(page.locator("main article")).toHaveCount(1);

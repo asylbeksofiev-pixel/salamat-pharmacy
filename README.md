@@ -192,7 +192,9 @@ docs/                аудит источников, дизайн-систем�
    * `ALLOW_INDEXING=true` — только когда сайт готов к запуску; `SHOW_DEMO_DATA` не задавать.
 5. **Deployments → Redeploy.** Сборка выполняет `prisma migrate deploy`, затем идемпотентный `prisma db seed`
    (филиалы, категории, страницы, роли, первый администратор; уже существующие записи не перезаписываются) и
-   `next build`. Ежедневный cron `/api/cron/retention` обезличивает старые заявки.
+   `next build`. Ежедневный cron `/api/cron/retention` обезличивает старые заявки и повторяет
+   неотправленные уведомления. Миграции можно выполнять отдельной ролью: `MIGRATION_DATABASE_URL`
+   (см. `docs/privacy/database-roles.sql`). Проверка приватности и безопасности — `docs/privacy/README.md`.
 6. Войти в `/admin` с `ADMIN_EMAIL`, после этого `ADMIN_PASSWORD` можно удалить из переменных Vercel.
 
 Каждый push в основную ветку GitHub автоматически публикует новую версию.

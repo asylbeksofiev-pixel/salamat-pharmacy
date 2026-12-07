@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/server/db";
 import { geocodeCandidates, geocoderProvider, GeocoderUnavailableError, inArea, type GeoPoint } from "@/server/geocode";
 import { memoryRateLimit } from "@/server/rate-limit";
-import { clientIpFrom, hashIdentifier, isSameOrigin } from "@/server/request";
+import { clientIpFrom, hashIdentifier, isSameOrigin, readJsonLimited } from "@/server/request";
 import { distanceKm } from "@/lib/geo";
 
 const body = z.object({
@@ -27,7 +27,9 @@ export async function POST(req: Request) {
   if (!memoryRateLimit(`nearest:${hashIdentifier(clientIpFrom(req.headers))}`, 12, 60)) {
     return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   }
-  const parsed = body.safeParse(await req.json().catch(() => null));
+  const raw = await readJsonLimited(req, 4096);
+  if (!raw.ok) return NextResponse.json({ error: "too_large" }, { status: 413 });
+  const parsed = body.safeParse(raw.value);
   if (!parsed.success) return NextResponse.json({ error: "too_short" }, { status: 400 });
   try {
     const given = parsed.data.point;

@@ -25,7 +25,14 @@ export interface CheckoutSetting {
   consentVersion: string;
 }
 export interface RetentionSetting {
+  /** Completed and cancelled requests: contacts are removed this many days after the last change. */
   orderPiiDays: number;
+  /**
+   * Unfinished requests (new, processing, confirmed, ready): after this many days without changes they are cancelled
+   * and anonymised. null = no term approved yet: such requests keep their contacts (shown as a risk on the dashboard).
+   * The term is a decision for SALAMAT (docs/privacy/retention.md), not a technical default.
+   */
+  activeOrderDays: number | null;
 }
 
 export interface Settings {
@@ -55,6 +62,6 @@ export const DEFAULT_SETTINGS: Settings = {
     maxQtyPerLine: 10,
     consentVersion: "privacy-draft-2026-11-14",
   },
-  retention: { orderPiiDays: 180 },
+  retention: { orderPiiDays: 180, activeOrderDays: null },
 };
 

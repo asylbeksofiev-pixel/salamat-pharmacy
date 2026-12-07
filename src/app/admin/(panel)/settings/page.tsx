@@ -61,7 +61,17 @@ export default async function SettingsPage() {
           </div>
         </Card>
         <Card title="Хранение персональных данных">
-          <Field label="Обезличивать контакты в завершённых/отменённых заявках через, дней" name="orderPiiDays" type="number" defaultValue={s.retention.orderPiiDays} hint="Выполняется командой npm run orders:anonymize (запускайте ежедневно по расписанию)" />
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field label="Обезличивать контакты в завершённых/отменённых заявках через, дней" name="orderPiiDays" type="number" defaultValue={s.retention.orderPiiDays} hint="Ежедневно в 21:17 UTC (cron /api/cron/retention, нужен CRON_SECRET) или командой npm run orders:anonymize" />
+            <Field
+              label="Отменять и обезличивать незавершённые заявки без изменений дольше, дней"
+              name="activeOrderDays"
+              type="number"
+              min={7}
+              defaultValue={s.retention.activeOrderDays ?? ""}
+              hint="Пусто — срок не утверждён, контакты в новых и незавершённых заявках хранятся бессрочно. Срок утверждает SALAMAT (docs/privacy/retention.md)."
+            />
+          </div>
         </Card>
       </AdminForm>
     </div>

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/server/db";
 import { PHARMACY_COOKIE } from "@/server/pharmacies";
-import { isSameOrigin } from "@/server/request";
+import { isSameOrigin, readJsonLimited } from "@/server/request";
 import { env } from "@/server/env";
 
 const body = z.object({ pharmacyId: z.string().min(1).max(40).nullable() });
@@ -10,7 +10,9 @@ const body = z.object({ pharmacyId: z.string().min(1).max(40).nullable() });
 /** Stores the visitor's pharmacy choice in a cookie (no personal data). */
 export async function POST(req: Request) {
   if (!isSameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
-  const parsed = body.safeParse(await req.json().catch(() => null));
+  const raw = await readJsonLimited(req, 2048);
+  if (!raw.ok) return NextResponse.json({ error: "too_large" }, { status: 413 });
+  const parsed = body.safeParse(raw.value);
   if (!parsed.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
   const res = NextResponse.json({ ok: true });
   if (parsed.data.pharmacyId === null) {

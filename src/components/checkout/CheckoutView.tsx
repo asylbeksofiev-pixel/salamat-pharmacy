@@ -224,7 +224,7 @@ export function CheckoutView() {
           </fieldset>
           <fieldset className="rounded-[var(--radius-xl)] border border-line bg-white p-5 sm:p-6">
             <legend className="sr-only">{t.checkout.comment}</legend>
-            <Textarea name="comment" label={t.checkout.comment} placeholder={t.checkout.commentPlaceholder} maxLength={500} rows={3} error={errors.comment} />
+            <Textarea name="comment" label={t.checkout.comment} placeholder={t.checkout.commentPlaceholder} hint={t.checkout.commentHint} maxLength={500} rows={3} error={errors.comment} />
           </fieldset>
         </div>
         <aside className="flex flex-col gap-4 self-start lg:sticky lg:top-36">
