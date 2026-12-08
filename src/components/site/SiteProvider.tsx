@@ -7,7 +7,7 @@ import { ToastProvider, useToast } from "../ui/Toast";
 import { Modal } from "../ui/Dialog";
 import { Button } from "../ui/Button";
 import { cartStore } from "@/lib/client/stores";
-import { pharmacyPromptSeen, rememberPharmacyPromptSeen } from "@/lib/pharmacy-prompt";
+import { promptDue, rememberPrompt } from "@/lib/pharmacy-prompt";
 import { PharmacyPicker, type PickerMode } from "../pharmacy/PharmacyPicker";
 
 export interface PickerPharmacy {
@@ -48,6 +48,20 @@ interface SiteContextValue {
   href: (path: string) => string;
 }
 
+const AUTO_DELAY_MS = 700;
+const AUTO_RETRY_MS = 2_000;
+/** Pages where a popup would interrupt an order: cart, checkout, order status. */
+const BUSY_PAGE = /\/(cart|checkout|order)(\/|$)/;
+
+/** The visitor is in the middle of something: typing, another dialog, or the tab is in the background. */
+function visitorBusy(): boolean {
+  if (document.visibilityState === "hidden") return true;
+  if (document.querySelector("dialog[open]")) return true;
+  const el = document.activeElement;
+  if (!(el instanceof HTMLElement)) return false;
+  return el.isContentEditable || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && !["button", "checkbox", "radio", "submit", "reset"].includes(el.type));
+}
+
 const SiteContext = createContext<SiteContextValue | null>(null);
 
 export function useSite(): SiteContextValue {
@@ -82,8 +96,10 @@ function SiteInner({ locale, t, pharmacy, pharmacies, helpline, showDemo, orderi
   const pathname = usePathname();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerMode, setPickerMode] = useState<PickerMode>("change");
-  // The automatic prompt is shown at most once per page session; closing it is remembered (see lib/pharmacy-prompt).
+  // The dialog opens by itself at most once per page load, and only when lib/pharmacy-prompt says the hour is over.
   const autoShown = useRef(false);
+  // The dialog on screen was opened automatically: closing or confirming it restarts the hour.
+  const autoOpen = useRef(false);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
@@ -97,6 +113,10 @@ function SiteInner({ locale, t, pharmacy, pharmacies, helpline, showDemo, orderi
           body: JSON.stringify({ pharmacyId: id }),
         });
         if (!res.ok) throw new Error();
+        if (autoOpen.current) {
+          autoOpen.current = false;
+          rememberPrompt();
+        }
         setPickerOpen(false);
         setConfirmId(null);
         const p = pharmacies.find((x) => x.id === id);
@@ -114,6 +134,10 @@ function SiteInner({ locale, t, pharmacy, pharmacies, helpline, showDemo, orderi
   const selectPharmacy = useCallback(
     async (id: string) => {
       if (pharmacy?.id === id) {
+        if (autoOpen.current) {
+          autoOpen.current = false;
+          rememberPrompt();
+        }
         setPickerOpen(false);
         return;
       }
@@ -127,31 +151,47 @@ function SiteInner({ locale, t, pharmacy, pharmacies, helpline, showDemo, orderi
     [doSelect, pharmacy],
   );
 
-  // First visit (no pharmacy, prompt never closed) or a saved pharmacy that no longer exists: open the picker once,
-  // a moment after the page is shown. Nothing is requested from the browser or from maps services here.
-  const noPharmacy = pharmacy === null;
+  // Automatic showing (see lib/pharmacy-prompt): on the first visit, then not more often than once an hour, counted
+  // from the last automatic show or its closing. Never on the cart, checkout and order pages, never over another
+  // dialog and never while the visitor is typing: then it waits and tries again. Nothing is requested from the
+  // browser or from maps services here.
+  //   * no pharmacy → the full picker ("Choose a pharmacy");
+  //   * the saved pharmacy is closed or removed → the picker that says so;
+  //   * a pharmacy is chosen → the short "Your pharmacy: …" card (Continue / Change), the choice is kept.
+  const hasPharmacy = pharmacy !== null;
   useEffect(() => {
-    if (!noPharmacy || autoShown.current || pickerOpen) return;
-    if (/\/order\/success\//.test(pathname ?? "")) return;
-    if (!stalePharmacy && pharmacyPromptSeen()) return;
-    const timer = window.setTimeout(() => {
+    if (autoShown.current || pickerOpen) return;
+    if (BUSY_PAGE.test(pathname ?? "")) return;
+    let timer = 0;
+    const attempt = () => {
+      if (!promptDue()) return;
+      if (visitorBusy()) {
+        timer = window.setTimeout(attempt, AUTO_RETRY_MS);
+        return;
+      }
       autoShown.current = true;
-      setPickerMode(stalePharmacy ? "stale" : "first");
+      autoOpen.current = true;
+      rememberPrompt();
+      setPickerMode(hasPharmacy ? "current" : stalePharmacy ? "stale" : "first");
       setPickerOpen(true);
-    }, 700);
+    };
+    timer = window.setTimeout(attempt, AUTO_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [noPharmacy, stalePharmacy, pathname, pickerOpen]);
+  }, [hasPharmacy, stalePharmacy, pathname, pickerOpen]);
 
   const closePicker = useCallback(() => {
     setPickerOpen(false);
-    // Closing without a choice is respected: the header chip stays the way back.
-    if (pickerMode !== "change") rememberPharmacyPromptSeen();
-  }, [pickerMode]);
+    // Closing is respected: the header chip stays the way back, and the hour starts again from now.
+    if (autoOpen.current) {
+      autoOpen.current = false;
+      rememberPrompt();
+    }
+  }, []);
 
   const openPharmacyPicker = useCallback(() => {
-    setPickerMode(noPharmacy && stalePharmacy ? "stale" : "change");
+    setPickerMode(!hasPharmacy && stalePharmacy ? "stale" : "change");
     setPickerOpen(true);
-  }, [noPharmacy, stalePharmacy]);
+  }, [hasPharmacy, stalePharmacy]);
 
   const value = useMemo<SiteContextValue>(
     () => ({
@@ -173,7 +213,7 @@ function SiteInner({ locale, t, pharmacy, pharmacies, helpline, showDemo, orderi
   return (
     <SiteContext.Provider value={value}>
       {children}
-      <PharmacyPicker open={pickerOpen} mode={pickerMode} pendingId={pendingId} onClose={closePicker} />
+      <PharmacyPicker open={pickerOpen} mode={pickerMode} pendingId={pendingId} onClose={closePicker} onChangeMode={setPickerMode} />
       <Modal
         open={confirmId !== null}
         onClose={() => setConfirmId(null)}

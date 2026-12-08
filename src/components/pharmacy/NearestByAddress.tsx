@@ -382,10 +382,12 @@ export function NearestByAddress({
           {t.pharmacy.addressSubmit}
         </Button>
       </form>
-      <p className="mt-2 text-xs text-muted">
-        {suggestEnabled ? `${t.pharmacy.addressSuggestHint} ` : ""}
-        {fmt(t.pharmacy.addressPrivacy, { service })}
-      </p>
+      {inDialog ? null : (
+        <p className="mt-2 text-xs text-muted">
+          {suggestEnabled ? `${t.pharmacy.addressSuggestHint} ` : ""}
+          {fmt(t.pharmacy.addressPrivacy, { service })}
+        </p>
+      )}
 
       <div id={statusId} aria-live="polite" className="mt-3 text-sm empty:hidden">
         {state.kind === "loading" ? <p className="text-muted">{t.pharmacy.addressSearching}</p> : null}

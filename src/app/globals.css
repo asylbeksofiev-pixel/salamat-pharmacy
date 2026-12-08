@@ -261,6 +261,17 @@ dialog.sal-drawer-bottom[data-closing] {
   transform: scale(0.97);
 }
 
+/* Pharmacy picker: content of the chosen tab fades and rises in softly. */
+.sal-picker-panel {
+  animation: sal-picker-in 240ms var(--ease-out-soft) both;
+}
+@keyframes sal-picker-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
 /* Search focus keeps a visible outline while the accent ring eases in. */
 .sal-search-input {
   transition: border-color 180ms var(--ease-out-soft), box-shadow 180ms var(--ease-out-soft);

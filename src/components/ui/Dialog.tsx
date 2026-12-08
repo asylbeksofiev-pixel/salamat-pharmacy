@@ -16,6 +16,8 @@ interface DialogProps {
   description?: ReactNode;
   /** Wider dialog that fills the screen height on phones (header and footer stay fixed, the body scrolls). */
   tall?: boolean;
+  /** A small control next to the title (outside the heading, so it is not part of the dialog's name). */
+  titleAside?: ReactNode;
 }
 
 const CLOSE_FALLBACK_MS = 260;
@@ -116,7 +118,7 @@ function useDialog(open: boolean, onClose: () => void) {
   return { ref, mounted };
 }
 
-export function Modal({ open, onClose, title, children, footer, closeLabel, className, description, tall = false }: DialogProps) {
+export function Modal({ open, onClose, title, children, footer, closeLabel, className, description, tall = false, titleAside }: DialogProps) {
   const { ref, mounted } = useDialog(open, onClose);
   const titleId = useId();
   return (
@@ -134,16 +136,20 @@ export function Modal({ open, onClose, title, children, footer, closeLabel, clas
     >
       {mounted ? (
         <div className={cn("flex flex-col", tall ? "h-[min(46rem,calc(100dvh-1rem))] max-h-[calc(100dvh-1rem)]" : "max-h-[85vh]")}>
-          <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
-            <div>
-              <h2 id={titleId} className="text-lg font-semibold outline-none" tabIndex={tall ? -1 : undefined} data-autofocus={tall ? "" : undefined}>
-                {title}
-              </h2>
-              {description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
+          <div className="border-b border-line px-5 py-4">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex min-w-0 items-center gap-1">
+                <h2 id={titleId} className="text-lg font-semibold outline-none" tabIndex={tall ? -1 : undefined} data-autofocus={tall ? "" : undefined}>
+                  {title}
+                </h2>
+                {titleAside}
+              </div>
+              <button type="button" onClick={onClose} className="-my-1 -mr-2 grid size-10 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink" aria-label={closeLabel}>
+                <Icon name="close" />
+              </button>
             </div>
-            <button type="button" onClick={onClose} className="-mr-2 grid size-10 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink" aria-label={closeLabel}>
-              <Icon name="close" />
-            </button>
+            {/* Full width under the title row, so a short line is not wrapped by the close button. */}
+            {description ? <div className="mt-0.5 text-[0.8125rem] text-muted sm:text-sm">{description}</div> : null}
           </div>
           <div className={cn("overflow-x-hidden overflow-y-auto px-5 py-4", tall && "min-h-0 flex-1 overscroll-contain")}>{children}</div>
           {footer ? <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div> : null}

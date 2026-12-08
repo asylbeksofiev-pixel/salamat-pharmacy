@@ -15,9 +15,10 @@ export default defineConfig({
     trace: "off",
     locale: "ru-RU",
     timezoneId: "Asia/Almaty",
-    // The first-visit pharmacy dialog is not what most tests are about: they start as a visitor who already closed it.
-    // e2e/pharmacy-picker.spec.ts starts from an empty browser instead.
-    storageState: { cookies: [], origins: [{ origin: `http://localhost:${port}`, localStorage: [{ name: "salamat_pharmacy_prompt", value: "1" }] }] },
+    // The automatic pharmacy dialog is not what most tests are about: they start as a visitor who saw it just now
+    // (it then stays away for an hour, longer than the whole run). e2e/pharmacy-picker.spec.ts starts from an empty
+    // browser instead.
+    storageState: { cookies: [], origins: [{ origin: `http://localhost:${port}`, localStorage: [{ name: "salamat_pharmacy_prompt_at", value: String(Date.now()) }] }] },
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } }],
   webServer: {
