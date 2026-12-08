@@ -3,6 +3,7 @@ import { prisma } from "./db";
 import { getSettings } from "./settings";
 import { ACTIVE_ORDER_STATUSES, scrubOrders } from "./orders/privacy";
 import { releaseExpiredPickupCodes, revokePickupCode } from "./orders/pickup";
+import { anonymizeOldQuestions } from "./questions";
 
 const BATCH = 500;
 
@@ -11,9 +12,10 @@ const BATCH = 500;
  * 1. Completed/cancelled requests older than retention.orderPiiDays: contacts, notes and status comments removed.
  * 2. Unfinished requests: only when SALAMAT has approved a term (retention.activeOrderDays) — cancelled and anonymised
  *    after that many days without changes. Without an approved term nothing happens to them (see retentionRisk()).
- * 3. Technical tables: rate-limit buckets older than 2 days, expired staff sessions.
+ * 3. Questions to a pharmacist (product page) not changed for retention.orderPiiDays: phone, name and text removed.
+ * 4. Technical tables: rate-limit buckets older than 2 days, expired staff sessions.
  */
-export async function runRetention(): Promise<{ anonymized: number; days: number; activeExpired: number; activeDays: number | null }> {
+export async function runRetention(): Promise<{ anonymized: number; days: number; activeExpired: number; activeDays: number | null; questions: number }> {
   const settings = await getSettings();
   const days = settings.retention.orderPiiDays;
   const activeDays = settings.retention.activeOrderDays ?? null;
@@ -54,6 +56,14 @@ export async function runRetention(): Promise<{ anonymized: number; days: number
     }
   }
 
+  let questions = 0;
+  for (;;) {
+    const n = await anonymizeOldQuestions(days);
+    questions += n;
+    if (n < 1000) break;
+  }
+  if (questions) await prisma.auditLog.create({ data: { action: "questions.anonymize", entityType: "PharmacistQuestion", summary: `Обезличено вопросов фармацевту: ${questions} (старше ${days} дн.)` } });
+
   // Expired pickup codes free their 6 digits for later orders (the barcode keeps saying "expired").
   await releaseExpiredPickupCodes();
   await prisma.rateLimitBucket.deleteMany({ where: { windowStart: { lt: new Date(Date.now() - 2 * 86400_000) } } });
@@ -62,7 +72,7 @@ export async function runRetention(): Promise<{ anonymized: number; days: number
   if (activeExpired) {
     await prisma.auditLog.create({ data: { action: "orders.anonymize", entityType: "Order", summary: `Отменено и обезличено незавершённых заявок: ${activeExpired} (без изменений дольше ${activeDays} дн.)` } });
   }
-  return { anonymized, days, activeExpired, activeDays };
+  return { anonymized, days, activeExpired, activeDays, questions };
 }
 
 /**

@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { prisma } from "./db";
 
-export type { HelplineSetting, CompanySetting, CheckoutSetting, RetentionSetting, Settings } from "./settings-defaults";
+export type { HelplineSetting, CompanySetting, CheckoutSetting, RetentionSetting, OrderHelpSetting, Settings } from "./settings-defaults";
 import { DEFAULT_SETTINGS, type Settings } from "./settings-defaults";
 export { DEFAULT_SETTINGS };
 

@@ -3,6 +3,7 @@ import { requireStaffPage } from "@/server/auth/session";
 import { can, canAccessPharmacy } from "@/server/auth/permissions";
 import { prisma } from "@/server/db";
 import { ORDER_STATUS_LABELS_RU, ORDER_TRANSITIONS } from "@/lib/order-status";
+import { CUSTOMER_STAGE_RU } from "@/lib/order-tracking";
 import { formatDateTime, formatKzt, formatPhone, telHref } from "@/lib/format";
 import { AdminForm } from "@/components/admin/AdminForm";
 import { AdminLink, Card, Field, PageHeader, StatusPill, Table, Td, TextArea, SelectField } from "@/components/admin/ui";
@@ -100,7 +101,7 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
                   <dt className="text-muted">Имя</dt><dd className="font-semibold">{order.customerName}</dd>
                   <dt className="text-muted">Телефон</dt><dd><a className="font-semibold text-brand-700 hover:underline" href={telHref(order.customerPhone)}>{formatPhone(order.customerPhone)}</a></dd>
                   {order.customerComment ? <><dt className="text-muted">Комментарий</dt><dd className="whitespace-pre-line">{order.customerComment}</dd></> : null}
-                  {order.deliveryAddress ? <><dt className="text-muted">Адрес доставки</dt><dd>{order.deliveryAddress}</dd></> : null}
+                  {order.deliveryAddress ? <><dt className="text-muted">{order.forOther ? "Адрес получателя" : "Адрес доставки"}</dt><dd>{order.deliveryAddress}</dd></> : null}
                   <dt className="text-muted">Согласие на обработку ПДн</dt><dd>{formatDateTime(order.consentAt)} · {order.consentVersion}</dd>
                 </dl>
               )
@@ -108,6 +109,21 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
               <p className="text-sm text-muted">Контактные данные доступны только операторам.</p>
             )}
           </Card>
+          {order.forOther ? (
+            <Card title="Получатель (заказ для близкого человека)">
+              {showContacts ? (
+                order.anonymizedAt ? <p className="text-sm text-muted">Данные получателя обезличены вместе с данными покупателя.</p> : (
+                  <dl className="grid gap-2 text-sm" data-testid="order-recipient">
+                    <dt className="text-muted">Имя</dt><dd className="font-semibold">{order.recipientName}</dd>
+                    {order.recipientPhone ? <><dt className="text-muted">Телефон</dt><dd><a className="font-semibold text-brand-700 hover:underline" href={telHref(order.recipientPhone)}>{formatPhone(order.recipientPhone)}</a></dd></> : null}
+                  </dl>
+                )
+              ) : (
+                <p className="text-sm text-muted">Заказ заберёт другой человек. Контакты получателя доступны только операторам.</p>
+              )}
+              <p className="mt-2 text-xs text-muted">Покупатель пересылает получателю код получения. Звоните для подтверждения покупателю; получателю — по вопросам выдачи.</p>
+            </Card>
+          ) : null}
           <Card title="Получение">
             <p className="text-sm"><b>{order.fulfillment === "PICKUP" ? "Самовывоз" : "Доставка"}</b> — {order.pharmacy.addressRu}</p>
             <p className="mt-1 text-sm text-muted">Телефон аптеки: {order.pharmacy.phones.map(formatPhone).join(", ")}</p>
@@ -145,7 +161,8 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
           {canWrite && next.length ? (
             <Card title="Изменить статус">
               <AdminForm action={changeOrderStatus.bind(null, order.id)} submitLabel="Применить">
-                <SelectField label="Новый статус" name="status" options={next.map((s) => ({ value: s, label: ORDER_STATUS_LABELS_RU[s] }))} />
+                <SelectField label="Новый статус" name="status" options={next.map((s) => ({ value: s, label: `${ORDER_STATUS_LABELS_RU[s]} — покупатель увидит «${CUSTOMER_STAGE_RU[s]}»` }))} />
+                <p className="-mt-1 text-xs text-muted">Сейчас покупатель видит: «{CUSTOMER_STAGE_RU[order.status]}». Статус сохраняется в базе и сразу отображается на странице заказа покупателя.</p>
                 <TextArea label="Комментарий к смене статуса" name="note" rows={2} />
               </AdminForm>
             </Card>

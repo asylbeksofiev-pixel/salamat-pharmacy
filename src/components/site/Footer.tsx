@@ -41,6 +41,7 @@ export function Footer({ locale, t, helpline, company, categories, orderingEnabl
             <li><Link className="inline-flex min-h-11 items-center hover:text-brand-700 hover:underline md:min-h-0" href={href("/promotions")}>{t.common.promotions}</Link></li>
             <li><Link className="inline-flex min-h-11 items-center hover:text-brand-700 hover:underline md:min-h-0" href={href("/help")}>{t.common.help}</Link></li>
             {orderingEnabled ? <li><Link className="inline-flex min-h-11 items-center hover:text-brand-700 hover:underline md:min-h-0" href={href("/cart")}>{t.common.cart}</Link></li> : null}
+            {orderingEnabled ? <li><Link className="inline-flex min-h-11 items-center hover:text-brand-700 hover:underline md:min-h-0" href={href("/orders")}>{t.myOrders.title}</Link></li> : null}
             <li><Link className="inline-flex min-h-11 items-center hover:text-brand-700 hover:underline md:min-h-0" href={href("/favorites")}>{t.common.favorites}</Link></li>
           </ul>
         </nav>

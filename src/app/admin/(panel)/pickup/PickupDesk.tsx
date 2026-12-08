@@ -441,6 +441,20 @@ function OrderCard({ order, issuing, onIssue }: { order: PickupOrderView; issuin
                 <span className="text-muted">Контакты покупателя видны только операторам</span>
               )}
             </dd>
+            {order.forOther ? (
+              <>
+                <dt className="mt-1 text-muted">Получатель</dt>
+                <dd data-testid="pickup-recipient">
+                  <span className="block font-semibold">Заказ для близкого человека — заберёт другой человек</span>
+                  {order.recipient ? (
+                    <>
+                      <span className="block">{order.recipient.name}</span>
+                      <span className="block">{formatPhone(order.recipient.phone)}</span>
+                    </>
+                  ) : null}
+                </dd>
+              </>
+            ) : null}
             <dt className="mt-1 text-muted">Код введён</dt>
             <dd>{order.via === "barcode" ? "сканированием штрихкода" : "вручную (6 цифр)"}</dd>
           </dl>

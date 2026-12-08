@@ -18,6 +18,7 @@ import { ProductImage, ProductPlaceholder } from "@/components/catalog/ProductIm
 import { ArticleCopy, BackLink, PdpAddedNote, PdpCartAction, ProductGallery, StickyActionBar } from "@/components/catalog/ProductPage";
 import { PharmacyChip } from "@/components/site/HeaderParts";
 import { FavoriteButton } from "@/components/catalog/OfferActions";
+import { AskPharmacist } from "@/components/catalog/AskPharmacist";
 import { Icon } from "@/components/icons";
 import { cn } from "@/components/ui/cn";
 
@@ -169,6 +170,7 @@ export default async function CatalogItemPage({ params }: PageProps<"/[locale]/c
                 <span className={cn("block text-sm tabular-nums", store.orderingEnabled ? "text-muted" : "text-white/85")}>{formatPhone(phone)}</span>
               </span>
             </a>
+            <AskPharmacist productRef={item.id} productName={item.name} />
           </div>
           {/* What happens next — explained once. */}
           <p className="mt-3 flex items-start gap-2 text-sm leading-relaxed text-muted">

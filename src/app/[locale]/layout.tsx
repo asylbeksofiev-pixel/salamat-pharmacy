@@ -100,6 +100,10 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
           pharmacy={selected ? toPicker(selected) : null}
           pharmacies={pharmacies.map(toPicker)}
           helpline={settings.helpline.phone}
+          orderHelp={{
+            phone: settings.orderHelp.phone ?? null,
+            hours: (locale === "kk" ? settings.orderHelp.hoursKk : locale === "en" ? settings.orderHelp.hoursEn : settings.orderHelp.hoursRu) || settings.orderHelp.hoursRu || null,
+          }}
           showDemo={env.showDemoData}
           orderingEnabled={store.orderingEnabled}
           stalePharmacy={stale}

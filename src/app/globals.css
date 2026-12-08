@@ -1222,3 +1222,90 @@ html[data-low-vision="on"] .sal-ph-mark {
   background: #1d4ed8;
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
 }
+
+/* ---------- Ordering help, order tracking, "for a loved one", "ask a pharmacist" ----------
+   Short, calm motion (Apple-like ease-out, under 0.3 s); with prefers-reduced-motion the global rule above removes
+   it and every state is still shown without animation. */
+
+/* Two-option switch: the white thumb slides under the chosen option. */
+.sal-segment {
+  position: relative;
+  isolation: isolate;
+}
+.sal-segment-thumb {
+  position: absolute;
+  z-index: 0;
+  top: 0.25rem;
+  bottom: 0.25rem;
+  left: 0.25rem;
+  width: calc(50% - 0.375rem);
+  border-radius: var(--radius-md);
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(20 35 26 / 0.08), 0 4px 12px rgb(20 35 26 / 0.06);
+  outline: 1.5px solid var(--color-brand-200);
+  transition: translate 260ms var(--ease-out-soft);
+}
+.sal-segment[data-active="1"] .sal-segment-thumb {
+  translate: calc(100% + 0.25rem) 0;
+}
+
+/* A block that appears after a choice (recipient fields, sent state of a form). */
+.sal-reveal {
+  animation: 260ms var(--ease-out-soft) both sal-page-in;
+}
+.sal-rise {
+  animation: 240ms var(--ease-out-soft) 40ms both sal-rise-in;
+}
+
+/* Help button: the phone icon gives a small nudge on hover. */
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .group:hover .sal-help-icon {
+    animation: 420ms var(--ease-out-soft) sal-help-ring;
+  }
+}
+@keyframes sal-help-ring {
+  30% { rotate: -12deg; }
+  60% { rotate: 9deg; }
+}
+
+/* Order tracker: the line fills up to the current step, the current dot breathes softly. */
+.sal-track-line {
+  transform-origin: top;
+  animation: 520ms var(--ease-out-soft) 80ms both sal-track-fill;
+}
+@media (min-width: 640px) {
+  .sal-track-line {
+    transform-origin: left;
+    animation-name: sal-track-fill-x;
+  }
+}
+.sal-track-dot[data-state="current"]::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 9999px;
+  border: 2px solid var(--color-brand-300);
+  animation: 1.8s ease-in-out infinite sal-track-pulse;
+}
+.sal-track-step {
+  animation: 300ms var(--ease-out-soft) var(--step-delay, 0ms) both sal-page-in;
+}
+@keyframes sal-track-fill {
+  from { transform: scaleY(0); }
+}
+@keyframes sal-track-fill-x {
+  from { transform: scaleX(0); }
+}
+@keyframes sal-track-pulse {
+  0%, 100% { opacity: 0.9; scale: 1; }
+  50% { opacity: 0.25; scale: 1.12; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sal-segment-thumb {
+    transition: none;
+  }
+  .sal-track-dot[data-state="current"]::after {
+    animation: none;
+    opacity: 0.6;
+  }
+}

@@ -109,7 +109,7 @@ test("pickup: order on a phone → barcode → cashier scans → confirms once �
 
   // The order page right after checkout: number, pharmacy, status, items, the code — and an honest "not confirmed yet".
   await expect(main).toContainText(publicId);
-  await expect(phone.getByTestId("order-status")).toHaveText("Новая");
+  await expect(phone.getByTestId("order-status")).toHaveText("Заявка получена");
   await expect(main).toContainText("Заказ ещё не подтверждён");
   await expect(main).toContainText("Цены и наличие ещё не подтверждены аптекой");
   await expect(main).toContainText("Асфендиярова");
@@ -148,7 +148,7 @@ test("pickup: order on a phone → barcode → cashier scans → confirms once �
 
   await operatorMarksReady(browser, orderId);
   await phone.reload();
-  await expect(phone.getByTestId("order-status")).toHaveText("Готова к выдаче");
+  await expect(phone.getByTestId("order-status")).toHaveText("Готов к получению");
   await expect(main).toContainText("Заказ готов к выдаче");
 
   // Scan: the order opens with everything needed to hand it over; nothing changes until the button is pressed.
@@ -192,7 +192,7 @@ test("pickup: order on a phone → barcode → cashier scans → confirms once �
 
   // The customer's page shows the order as handed over and no longer shows a code.
   await phone.reload();
-  await expect(phone.getByTestId("order-status")).toHaveText("Завершена");
+  await expect(phone.getByTestId("order-status")).toHaveText("Выдан");
   await expect(main).toContainText("Заказ выдан");
   await expect(phone.getByRole("button", { name: "Показать штрихкод" })).toHaveCount(0);
   await expect(phone.getByTestId("pickup-short-code")).toHaveCount(0);

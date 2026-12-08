@@ -56,6 +56,9 @@ const paths = {
   baby: <><circle cx="12" cy="11" r="6.5" /><circle cx="9.7" cy="10.3" r=".6" fill="currentColor" /><circle cx="14.3" cy="10.3" r=".6" fill="currentColor" /><path d="M10 13.6a2.7 2.7 0 0 0 4 0" /><path d="M12 4.5c0-1 1.2-1.5 2-1" /></>,
   cosmetic: <><rect x="8" y="9" width="8" height="11.5" rx="1.5" /><path d="M10 9V6.5h4V9" /><path d="M11 3.5h2v3h-2z" /><path d="M10.5 14h3" /></>,
   tooth: <path d="M12 6.2C10.4 4.6 6 3.8 5.4 7.6c-.5 3.1 1 5.3 1.7 8.4.5 2.3.9 4.5 2.1 4.5 1.4 0 1.3-4.5 2.8-4.5s1.4 4.5 2.8 4.5c1.2 0 1.6-2.2 2.1-4.5.7-3.1 2.2-5.3 1.7-8.4-.6-3.8-5-3-6.6-1.4Z" />,
+  repeat: <><path d="M4.5 11V9.5A3.5 3.5 0 0 1 8 6h11" /><path d="m16 3 3 3-3 3" /><path d="M19.5 13v1.5A3.5 3.5 0 0 1 16 18H5" /><path d="m8 21-3-3 3-3" /></>,
+  message: <><path d="M4.5 6.5A2 2 0 0 1 6.5 4.5h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H11l-4.5 3.5v-3.5h0a2 2 0 0 1-2-2Z" /><path d="M8.5 9.5h7" /><path d="M8.5 12.5h4.5" /></>,
+  users: <><circle cx="9" cy="8.5" r="3.2" /><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0" /><path d="M15.5 5.6a3.2 3.2 0 0 1 0 5.8" /><path d="M17.5 14.3a5.5 5.5 0 0 1 3 5.2" /></>,
   hygiene: <><path d="M7 10h10l-1 10.5H8L7 10Z" /><path d="M9.5 10V7.5h5V10" /><path d="M14.5 7.5h3V5.5h-6" /><path d="M10 14.5h4" /></>,
 } as const;
 

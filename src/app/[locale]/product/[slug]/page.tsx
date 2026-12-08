@@ -13,6 +13,7 @@ import { AvailabilityBadge, PriceBlock, RxBadge } from "@/components/catalog/Off
 import { FavoriteButton, OfferActions } from "@/components/catalog/OfferActions";
 import { ProductGrid, PromoBadges } from "@/components/catalog/ProductCard";
 import { SelectPharmacyButton } from "@/components/catalog/SelectPharmacyButton";
+import { AskPharmacist } from "@/components/catalog/AskPharmacist";
 import { PharmacyChip } from "@/components/site/HeaderParts";
 import { Icon } from "@/components/icons";
 import { cn } from "@/components/ui/cn";
@@ -180,6 +181,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
                 </a>
               </p>
             ) : null}
+            <AskPharmacist productRef={v.id} productName={v.fullName} className="mt-4" />
           </section>
 
           <Notice tone="warning" icon="info">

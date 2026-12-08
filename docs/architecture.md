@@ -21,6 +21,7 @@ middleware) внутренне переписывает `/catalog` → `/ru/cata
 | товар | `/product/[slug]?sku=[variantSlug]` | `/kk/product/...` |
 | поиск | `/search?q=` | `/kk/search?q=` |
 | корзина, оформление, подтверждение | `/cart`, `/checkout`, `/order/success/[publicId]` | `/kk/...` |
+| мои заказы, отслеживание заказа | `/orders`, `/order/[publicId]` (только браузер, где оформлен заказ) | `/kk/...` |
 | аптеки | `/pharmacies`, `/pharmacies/[slug]` | `/kk/...` |
 | акции | `/promotions`, `/promotions/[slug]` | `/kk/...` |
 | страницы | `/about`, `/contacts`, `/help`, `/privacy`, `/terms` | `/kk/...` |
@@ -119,8 +120,10 @@ PostgreSQL, Prisma, миграции в `prisma/migrations`. Основные с
   (`runRetention`, cron `/api/cron/retention`, по умолчанию 180 дней; для незавершённых заявок — отдельная
   настройка `retention.activeOrderDays`, пусто до утверждения срока). Вместе с контактами стираются служебные
   заметки и комментарии к статусам. Удаление по обращению покупателя — право `orders.erase` (только Super Admin).
-* Страница «заявка принята» показывает состав заявки только браузеру с cookie, подписанной HMAC
-  (`src/server/orders/access.ts`).
+* Страница «заявка принята», отслеживание и «Мои заказы» показывают состав и статус только браузеру, где оформлен
+  заказ: cookie `salamat_customer` со случайным ключом, в базе — только его HMAC (`src/server/orders/owner.ts`);
+  старая cookie на конкретный заказ, подписанная HMAC (`src/server/orders/access.ts`), продолжает работать.
+  Подробнее — `docs/order-features.md`.
 * Письма операторам отправляются после ответа (`after()`), с таймаутами; сбой — событие `order_notify_failed`
   в журнале, повтор ночным cron или кнопкой на дашборде.
 * Журнал — JSON-строки без персональных данных (`src/server/log.ts`, `src/instrumentation.ts`). Подробности —

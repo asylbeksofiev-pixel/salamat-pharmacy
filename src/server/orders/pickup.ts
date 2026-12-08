@@ -181,6 +181,8 @@ async function buildView(user: StaffUser, orderId: string, via: PickupOrderView[
     hasUnpricedItems: o.hasUnpricedItems,
     customer: contacts && !o.anonymizedAt ? { name: o.customerName, phone: o.customerPhone } : null,
     customerHidden: !contacts ? "no_permission" : o.anonymizedAt ? "anonymized" : null,
+    forOther: o.forOther,
+    recipient: contacts && !o.anonymizedAt && o.forOther && o.recipientName && o.recipientPhone ? { name: o.recipientName, phone: o.recipientPhone } : null,
     issuedAt: o.issuedAt?.toISOString() ?? null,
     issuedBy: o.issuedAt ? (o.issuedBy?.name ?? "сотрудник удалён") : null,
     codeExpiresAt: o.pickupCode?.expiresAt.toISOString() ?? null,

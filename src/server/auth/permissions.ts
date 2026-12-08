@@ -18,6 +18,8 @@ export const PERMISSIONS = [
   "orders.erase",
   /** Pickup desk: open a ready order by the customer's barcode or 6-digit code and confirm it was handed over. */
   "orders.issue",
+  /** "Ask a pharmacist" questions from product pages: read them with the customer's phone and mark them answered. */
+  "questions.manage",
   "promotions.write",
   "content.write",
   "staff.manage",
@@ -39,7 +41,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   SUPER_ADMIN: PERMISSIONS,
   CATALOG_MANAGER: ["dashboard.view", "catalog.read", "catalog.write", "catalog.import", "pharmacies.read", "prices.read"],
   BRANCH_MANAGER: ["dashboard.view", "catalog.read", "pharmacies.read", "pharmacies.write", "prices.read", "prices.write"],
-  OPERATOR: ["dashboard.view", "catalog.read", "pharmacies.read", "prices.read", "orders.read", "orders.write", "orders.contacts", "orders.issue"],
+  OPERATOR: ["dashboard.view", "catalog.read", "pharmacies.read", "prices.read", "orders.read", "orders.write", "orders.contacts", "orders.issue", "questions.manage"],
   CONTENT_MANAGER: ["dashboard.view", "catalog.read", "promotions.write", "content.write"],
   // Counter staff: only the pickup desk of the pharmacies assigned to them; no customer contacts, no other orders.
   CASHIER: ["dashboard.view", "orders.issue"],

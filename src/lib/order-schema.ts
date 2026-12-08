@@ -21,6 +21,10 @@ export const orderRequestSchema = z.object({
   phone: z.string().trim().min(1, "phoneRequired").max(40, "phoneInvalid"),
   comment: z.string().trim().max(500, "commentTooLong").optional().default(""),
   deliveryAddress: z.string().trim().max(300).optional().default(""),
+  /** "For a loved one": somebody else picks the order up (name and phone of that person). */
+  forOther: z.boolean().optional().default(false),
+  recipientName: z.string().trim().max(80, "recipientNameTooLong").optional().default(""),
+  recipientPhone: z.string().trim().max(40, "recipientPhoneInvalid").optional().default(""),
   consent: z.literal(true, { error: "consentRequired" }),
   locale: z.enum(locales).default("ru"),
   items: z.array(cartItemSchema).min(1, "cartEmpty").max(100),

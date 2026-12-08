@@ -45,6 +45,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
     canOrders ? prisma.order.count({ where: { ...orderWhere, ...pendingNotificationWhere() } }) : Promise.resolve(0),
     can(user, "settings.manage") ? retentionRisk() : Promise.resolve(null),
   ]);
+  const newQuestions = can(user, "questions.manage") ? await prisma.pharmacistQuestion.count({ where: { status: "NEW" } }) : 0;
   const checks = can(user, "settings.manage") && env.isProd ? productionChecks() : [];
   const [newOrders, processing, noPrice, staleStock, drafts, failedImports, rejectedRows, lastImport, unverifiedPharmacies] = await Promise.all([
     can(user, "orders.read") ? prisma.order.count({ where: { ...orderWhere, status: "NEW" } }) : Promise.resolve(0),
@@ -91,6 +92,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {can(user, "orders.read") ? <Stat label="Новые заявки" value={newOrders} href="/admin/orders?status=NEW" icon="cart" tone={newOrders ? "danger" : "ok"} /> : null}
         {can(user, "orders.read") ? <Stat label="В работе" value={processing} href="/admin/orders" icon="clock" /> : null}
+        {can(user, "questions.manage") ? <Stat label="Новые вопросы фармацевту" value={newQuestions} href="/admin/questions?status=NEW" icon="message" tone={newQuestions ? "danger" : "ok"} /> : null}
         <Stat label="Опубликованные SKU без цен" value={noPrice} href="/admin/products?noprice=1" icon="tag" tone={noPrice ? "warn" : "ok"} />
         <Stat label={`Устаревшие остатки (> ${settings.offerPolicy.stockStaleHours} ч)`} value={staleStock} href="/admin/inventory?stale=1" icon="history" tone={staleStock ? "warn" : "ok"} />
         <Stat label="Товары-черновики" value={drafts} href="/admin/products?status=DRAFT" icon="edit" tone={drafts ? "warn" : "ok"} />

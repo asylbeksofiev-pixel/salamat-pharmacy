@@ -33,12 +33,19 @@ export interface PickerConfig {
   mapsKey: string;
 }
 
+/** Order help line from the settings (admin → Настройки → «Помощь с заказом»); phone null = not provided yet. */
+export interface OrderHelpInfo {
+  phone: string | null;
+  hours: string | null;
+}
+
 interface SiteContextValue {
   locale: Locale;
   t: Dictionary;
   pharmacy: PickerPharmacy | null;
   pharmacies: PickerPharmacy[];
   helpline: string;
+  orderHelp: OrderHelpInfo;
   showDemo: boolean;
   /** Cart and pickup requests are available (priced SKUs, or catalogue products sent "to be confirmed"). */
   orderingEnabled: boolean;
@@ -76,6 +83,7 @@ export function SiteProvider(props: {
   pharmacy: PickerPharmacy | null;
   pharmacies: PickerPharmacy[];
   helpline: string;
+  orderHelp: OrderHelpInfo;
   showDemo: boolean;
   orderingEnabled: boolean;
   /** The browser holds a pharmacy that is closed or removed: the visitor is asked to choose another. */
@@ -90,7 +98,7 @@ export function SiteProvider(props: {
   );
 }
 
-function SiteInner({ locale, t, pharmacy, pharmacies, helpline, showDemo, orderingEnabled, stalePharmacy, pickerConfig, children }: Parameters<typeof SiteProvider>[0]) {
+function SiteInner({ locale, t, pharmacy, pharmacies, helpline, orderHelp, showDemo, orderingEnabled, stalePharmacy, pickerConfig, children }: Parameters<typeof SiteProvider>[0]) {
   const router = useRouter();
   const toast = useToast();
   const pathname = usePathname();
@@ -200,6 +208,7 @@ function SiteInner({ locale, t, pharmacy, pharmacies, helpline, showDemo, orderi
       pharmacy,
       pharmacies,
       helpline,
+      orderHelp,
       showDemo,
       orderingEnabled,
       pickerConfig,
@@ -207,7 +216,7 @@ function SiteInner({ locale, t, pharmacy, pharmacies, helpline, showDemo, orderi
       selectPharmacy,
       href: (path: string) => localizedPath(locale, path),
     }),
-    [locale, t, pharmacy, pharmacies, helpline, showDemo, orderingEnabled, pickerConfig, openPharmacyPicker, selectPharmacy],
+    [locale, t, pharmacy, pharmacies, helpline, orderHelp, showDemo, orderingEnabled, pickerConfig, openPharmacyPicker, selectPharmacy],
   );
 
   return (

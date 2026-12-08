@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { cartStore } from "@/lib/client/stores";
+import { formatPhoneInput } from "@/lib/phone";
 import { dataLang, fmt } from "@/lib/i18n/config";
 import type { Quote } from "@/server/orders/quote";
 import { useSite } from "../site/SiteProvider";
@@ -14,6 +15,8 @@ import { useToast } from "../ui/Toast";
 import { useQuote } from "./useQuote";
 import { LinePrice, QuoteTotals, noteText } from "./CartView";
 import { Icon } from "../icons";
+import { cn } from "../ui/cn";
+import { OrderHelpButton } from "./OrderHelpButton";
 
 const KEY_STORAGE = "salamat_checkout_key";
 
@@ -29,17 +32,7 @@ function idempotencyKey(): string {
   }
 }
 
-type FieldErrors = Partial<Record<"name" | "phone" | "consent" | "pharmacyId" | "deliveryAddress" | "comment" | "items" | "form", string>>;
-
-/** Light formatting while typing: +7 7XX XXX XX XX (validation happens on the server). */
-function formatPhoneInput(v: string): string {
-  let d = v.replace(/\D/g, "");
-  if (d.startsWith("8")) d = `7${d.slice(1)}`;
-  if (!d.startsWith("7") && d.length) d = `7${d}`;
-  d = d.slice(0, 11);
-  const parts = [d.slice(0, 1), d.slice(1, 4), d.slice(4, 7), d.slice(7, 9), d.slice(9, 11)].filter(Boolean);
-  return parts.length ? `+${parts.join(" ")}` : "";
-}
+type FieldErrors = Partial<Record<"name" | "phone" | "consent" | "pharmacyId" | "deliveryAddress" | "comment" | "items" | "recipientName" | "recipientPhone" | "form", string>>;
 
 export function CheckoutView() {
   const { t, locale, href, pharmacy } = useSite();
@@ -52,6 +45,9 @@ export function CheckoutView() {
   const [sent, setSent] = useState(false);
   const [phone, setPhone] = useState("");
   const [method, setMethod] = useState<"PICKUP" | "DELIVERY">("PICKUP");
+  // "For myself" or "for a loved one" (recipient's name and phone; they pick the order up in a pharmacy near them).
+  const [forOther, setForOther] = useState(false);
+  const [recipientPhone, setRecipientPhone] = useState("");
   const inFlight = useRef(false);
   const errorSummary = useRef<HTMLDivElement>(null);
   const e = t.checkout.errors as Record<string, string>;
@@ -87,6 +83,13 @@ export function CheckoutView() {
     if (!consent) local.consent = e.consentRequired;
     if (!pharmacy) local.pharmacyId = e.pharmacyRequired;
     if (method === "DELIVERY" && !String(fd.get("deliveryAddress") ?? "").trim()) local.deliveryAddress = e.addressRequired;
+    const recipientName = forOther ? String(fd.get("recipientName") ?? "").trim() : "";
+    if (forOther) {
+      if (!recipientName) local.recipientName = e.recipientNameRequired;
+      const digits = recipientPhone.replace(/\D/g, "");
+      if (!digits) local.recipientPhone = e.recipientPhoneRequired;
+      else if (digits.length !== 11) local.recipientPhone = e.recipientPhoneInvalid;
+    }
     setErrors(local);
     if (Object.keys(local).length) {
       requestAnimationFrame(() => errorSummary.current?.focus());
@@ -106,6 +109,9 @@ export function CheckoutView() {
           phone,
           comment: String(fd.get("comment") ?? ""),
           deliveryAddress: String(fd.get("deliveryAddress") ?? ""),
+          forOther,
+          recipientName,
+          recipientPhone: forOther ? recipientPhone : "",
           consent: true,
           locale,
           items: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, seenPriceKzt: l.seenPriceKzt })),
@@ -174,7 +180,37 @@ export function CheckoutView() {
             </div>
           ) : null}
           <fieldset className="rounded-[var(--radius-xl)] border border-line bg-white p-5 sm:p-6">
-            <legend className="px-1 text-lg font-semibold">{t.checkout.contacts}</legend>
+            <legend className="px-1 text-lg font-semibold">{t.checkout.forWhom}</legend>
+            <div role="radiogroup" aria-label={t.checkout.forWhom} className="sal-segment mt-2 grid grid-cols-2 gap-1 rounded-[var(--radius-lg)] bg-surface p-1" data-active={forOther ? "1" : "0"}>
+              <span aria-hidden="true" className="sal-segment-thumb" />
+              {[
+                { value: false, label: t.checkout.forSelf, hint: t.checkout.forSelfHint, icon: "user" as const },
+                { value: true, label: t.checkout.forOther, hint: t.checkout.forOtherHint, icon: "users" as const },
+              ].map((o) => (
+                <button
+                  key={String(o.value)}
+                  type="button"
+                  role="radio"
+                  aria-checked={forOther === o.value}
+                  data-testid={o.value ? "for-other" : "for-self"}
+                  onClick={() => setForOther(o.value)}
+                  className={cn(
+                    "press relative z-10 flex min-h-14 items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2 text-left transition-colors duration-200 focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-brand-600",
+                    forOther === o.value ? "text-ink" : "text-muted hover:text-ink",
+                  )}
+                >
+                  <Icon name={o.icon} size={20} className={cn("shrink-0 transition-colors duration-200", forOther === o.value ? "text-brand-600" : "")} />
+                  <span className="min-w-0">
+                    <span className="block text-[0.95rem] leading-tight font-semibold">{o.label}</span>
+                    <span className="mt-0.5 hidden text-xs leading-tight text-muted sm:block">{o.hint}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="rounded-[var(--radius-xl)] border border-line bg-white p-5 sm:p-6">
+            <legend className="px-1 text-lg font-semibold">{forOther ? t.checkout.yourContacts : t.checkout.contacts}</legend>
+            {forOther ? <p className="mt-1 text-sm text-muted">{t.checkout.yourContactsHint}</p> : null}
             <div className="mt-2 grid gap-4 sm:grid-cols-2">
               <Input name="name" label={t.checkout.name} placeholder={t.checkout.namePlaceholder} autoComplete="given-name" required maxLength={80} error={errors.name} />
               <Input
@@ -187,11 +223,43 @@ export function CheckoutView() {
                 required
                 value={phone}
                 onChange={(ev) => setPhone(formatPhoneInput(ev.target.value))}
-                hint={t.checkout.phoneHint}
+                hint={forOther ? undefined : t.checkout.phoneHint}
                 error={errors.phone}
               />
             </div>
           </fieldset>
+          {forOther ? (
+            <fieldset className="sal-reveal rounded-[var(--radius-xl)] border border-brand-200 bg-white p-5 sm:p-6" data-testid="recipient-fields">
+              <legend className="flex items-center gap-2 px-1 text-lg font-semibold">
+                <Icon name="users" size={20} className="text-brand-600" />
+                {t.checkout.recipientTitle}
+              </legend>
+              <div className="mt-2 grid gap-4 sm:grid-cols-2">
+                <Input name="recipientName" label={t.checkout.recipientName} placeholder={t.checkout.recipientNamePlaceholder} autoComplete="off" required maxLength={80} error={errors.recipientName} />
+                <Input
+                  name="recipientPhone"
+                  type="tel"
+                  inputMode="tel"
+                  label={t.checkout.recipientPhone}
+                  placeholder={t.checkout.phonePlaceholder}
+                  autoComplete="off"
+                  required
+                  value={recipientPhone}
+                  onChange={(ev) => setRecipientPhone(formatPhoneInput(ev.target.value))}
+                  hint={t.checkout.recipientPhoneHint}
+                  error={errors.recipientPhone}
+                />
+              </div>
+              <p className="mt-4 flex items-start gap-2 text-sm leading-relaxed text-muted">
+                <Icon name="shield" size={18} className="mt-0.5 shrink-0 text-brand-600" />
+                {t.checkout.recipientPrivacy}
+              </p>
+              <p className="mt-2 flex items-start gap-2 text-sm leading-relaxed text-muted">
+                <Icon name="barcode" size={18} className="mt-0.5 shrink-0 text-brand-600" />
+                {t.checkout.recipientCode}
+              </p>
+            </fieldset>
+          ) : null}
           <fieldset className="rounded-[var(--radius-xl)] border border-line bg-white p-5 sm:p-6">
             <legend className="px-1 text-lg font-semibold">{t.checkout.method}</legend>
             {/* Delivery is offered only when it is really switched on in the settings; otherwise pickup only. */}
@@ -213,11 +281,12 @@ export function CheckoutView() {
             )}
             {method === "DELIVERY" && quote?.deliveryEnabled ? (
               <div className="mt-4">
-                <Input name="deliveryAddress" label={t.checkout.deliveryAddress} required maxLength={300} error={errors.deliveryAddress} />
+                <Input name="deliveryAddress" label={forOther ? t.checkout.recipientAddress : t.checkout.deliveryAddress} required maxLength={300} error={errors.deliveryAddress} />
               </div>
             ) : null}
             <div className="mt-5">
               <p className="mb-2 text-sm font-semibold">{t.checkout.pharmacy}</p>
+              {forOther ? <p className="-mt-1 mb-2 text-sm text-muted">{t.checkout.recipientPharmacy}</p> : null}
               <PharmacyChip compact />
               {errors.pharmacyId ? <p className="mt-1 text-sm font-medium text-accent-600" role="alert">{errors.pharmacyId}</p> : null}
             </div>
@@ -274,6 +343,7 @@ export function CheckoutView() {
             <p className="mt-3 text-xs text-muted">{t.cart.notPaymentNote}</p>
             <p className="sr-only" aria-live="polite">{loading ? t.cart.checking : ""}</p>
           </div>
+          <OrderHelpButton />
           {quote && quote.lines.length > (quote.limits.maxLines ?? 30) ? <Notice tone="warning">{fmt(t.cart.tooManyItems, { max: quote.limits.maxLines })}</Notice> : null}
         </aside>
       </form>

@@ -1,5 +1,6 @@
 // Personal data in requests: anonymisation (by retention term or on the customer's request) and lookup by phone.
-// Contact data lives in Order (name, phone, comment, delivery address, IP hash) and can also be copied by staff into
+// Contact data lives in Order (name, phone, comment, delivery address, recipient's name and phone, IP hash, the
+// browser key hash of the order history) and can also be copied by staff into
 // order notes and status comments, so anonymisation clears those texts too. The composition of the request, prices
 // and the status history (who/when) stay for accounting.
 import "server-only";
@@ -21,7 +22,8 @@ export async function scrubOrders(tx: Prisma.TransactionClient, orderIds: string
   if (!orderIds.length) return 0;
   const res = await tx.order.updateMany({
     where: { id: { in: orderIds }, anonymizedAt: null },
-    data: { customerName: "—", customerPhone: "—", customerComment: null, deliveryAddress: null, clientIpHash: null, anonymizedAt: new Date() },
+    // The recipient of an order for a loved one and the link to the customer's browser (order history) go too.
+    data: { customerName: "—", customerPhone: "—", customerComment: null, deliveryAddress: null, recipientName: null, recipientPhone: null, ownerKeyHash: null, clientIpHash: null, anonymizedAt: new Date() },
   });
   await tx.orderNote.updateMany({ where: { orderId: { in: orderIds } }, data: { body: REMOVED_NOTE[reason] } });
   // Pickup codes of anonymised requests never work again (the request is finished or cancelled by now).
@@ -33,7 +35,8 @@ export async function scrubOrders(tx: Prisma.TransactionClient, orderIds: string
 /** Prisma filter for requests left with this phone number (any spelling of a Kazakhstan number), or null. */
 export function ordersByPhoneWhere(typed: string): Prisma.OrderWhereInput | null {
   const phone = normalizeKzPhone(typed);
-  return phone ? { customerPhone: phone } : null;
+  // A data request may come from the recipient of an order placed for them, too.
+  return phone ? { OR: [{ customerPhone: phone }, { recipientPhone: phone }] } : null;
 }
 
 /** A reference to the customer's request goes into the audit log: it must not itself be personal data. */
