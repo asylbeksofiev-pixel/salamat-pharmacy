@@ -41,6 +41,7 @@ export const saveSettings = guarded("settings.manage", async (user, _prev: unkno
     maxLines: Math.max(1, Math.min(100, optInt(fd, "maxLines") ?? 30)),
     maxQtyPerLine: Math.max(1, Math.min(99, optInt(fd, "maxQtyPerLine") ?? 10)),
     consentVersion: str(fd, "consentVersion").slice(0, 60) || current.checkout.consentVersion,
+    responseMinutes: Math.max(5, Math.min(1440, optInt(fd, "responseMinutes") ?? 30)),
   });
   const retention = { orderPiiDays: Math.max(30, Math.min(3650, optInt(fd, "orderPiiDays") ?? 180)), activeOrderDays: activeDays };
   await saveSetting("retention", retention);

@@ -32,6 +32,10 @@ function Stat({ label, value, href, icon, tone = "neutral" }: { label: string; v
   return href ? <Link href={href}>{body}</Link> : body;
 }
 
+function minutesAgo(m: number): Date {
+  return new Date(Date.now() - m * 60_000);
+}
+
 export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
   const user = await requireStaffPage("dashboard.view");
   const sp = await searchParams;
@@ -41,7 +45,8 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
   const orderWhere = orderScope === "all" ? {} : { pharmacyId: { in: orderScope } };
   const canOrders = can(user, "orders.read");
   const wa = providerStatus();
-  const [lostNotices, waFailed, risk] = await Promise.all([
+  const [overdue, lostNotices, waFailed, risk] = await Promise.all([
+    canOrders ? prisma.order.count({ where: { ...orderWhere, status: { in: ["NEW", "PROCESSING"] }, anonymizedAt: null, createdAt: { lt: minutesAgo(settings.checkout.responseMinutes) } } }) : Promise.resolve(0),
     canOrders ? prisma.order.count({ where: { ...orderWhere, ...pendingNotificationWhere() } }) : Promise.resolve(0),
     canOrders && wa.active ? notificationProblems(orderScope) : Promise.resolve(0),
     can(user, "settings.manage") ? retentionRisk() : Promise.resolve(null),
@@ -65,6 +70,11 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
         {sp.denied ? <Notice tone="danger">Недостаточно прав для открытого раздела.</Notice> : null}
         {env.showDemoData ? <Notice tone="warning">Включён показ демонстрационных данных (SHOW_DEMO_DATA). Отключите перед запуском.</Notice> : null}
         {!emailConfigured() && can(user, "settings.manage") ? <Notice tone="info">E-mail-уведомления о заявках не настроены (SMTP_*, OPERATOR_EMAILS). Заявки сохраняются в базе и видны в разделе «Заявки».</Notice> : null}
+        {overdue ? (
+          <Notice tone="danger" title="Просроченные заявки">
+            Заявок, на которые не ответили за {settings.checkout.responseMinutes} мин: <b>{overdue}</b>. <Link href="/admin/orders?view=urgent" className="underline">Открыть</Link>
+          </Notice>
+        ) : null}
         {wa.simulated && can(user, "settings.manage") ? <Notice tone="warning">WhatsApp работает в тестовом режиме (WHATSAPP_PROVIDER=mock): сообщения кассирам не отправляются.</Notice> : null}
         {!wa.active && wa.selected !== "none" && can(user, "settings.manage") ? <Notice tone="info">WhatsApp-провайдер «{wa.selected}» выбран, но не подключён: уведомления кассирам не отправляются. См. docs/whatsapp-notifications.md.</Notice> : null}
         {waFailed ? (

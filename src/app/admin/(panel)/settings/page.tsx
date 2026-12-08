@@ -54,6 +54,7 @@ export default async function SettingsPage() {
           <div className="grid gap-4 md:grid-cols-3">
             <Field label="Максимум позиций в заявке" name="maxLines" type="number" defaultValue={s.checkout.maxLines} />
             <Field label="Максимум единиц одного товара" name="maxQtyPerLine" type="number" defaultValue={s.checkout.maxQtyPerLine} />
+            <Field label="Срок ответа аптеки на новую заявку, минут" name="responseMinutes" type="number" defaultValue={s.checkout.responseMinutes} hint="От 5 до 1440. В списке заявок аптеки видно, сколько осталось и какие просрочены" />
             <Field label="Версия политики для согласия" name="consentVersion" defaultValue={s.checkout.consentVersion} hint="Сохраняется в каждой заявке" />
             <CheckField label="Доставка доступна" name="deliveryEnabled" defaultChecked={s.checkout.deliveryEnabled} hint="Включайте только после утверждения зон, стоимости, сроков и оплаты" />
             <TextArea label="Условия доставки (RU)" name="deliveryTermsRu" defaultValue={s.checkout.deliveryTermsRu} rows={3} />

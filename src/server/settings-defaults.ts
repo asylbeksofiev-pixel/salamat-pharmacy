@@ -23,6 +23,8 @@ export interface CheckoutSetting {
   maxLines: number;
   maxQtyPerLine: number;
   consentVersion: string;
+  /** Minutes the pharmacy has to answer a new request (confirm availability and price by phone). */
+  responseMinutes: number;
 }
 export interface RetentionSetting {
   /** Completed and cancelled requests: contacts are removed this many days after the last change. */
@@ -61,6 +63,7 @@ export const DEFAULT_SETTINGS: Settings = {
     maxLines: 30,
     maxQtyPerLine: 10,
     consentVersion: "privacy-draft-2026-11-14",
+    responseMinutes: 30,
   },
   retention: { orderPiiDays: 180, activeOrderDays: null },
 };
