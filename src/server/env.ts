@@ -29,6 +29,18 @@ export const env = {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean),
+  /**
+   * WhatsApp notices to branch cashiers about new requests (src/server/notifications). Tokens exist only here, in
+   * server env vars; they are never stored in the database or sent to the browser.
+   * WHATSAPP_PROVIDER: "none" (default, off) | "mock" (nothing is sent, for checks) | "existing-bot" (adapter for the
+   * network's current bot; not implemented until the bot's official API documentation is available).
+   */
+  whatsapp: {
+    provider: (process.env.WHATSAPP_PROVIDER || "none").trim().toLowerCase(),
+    apiBaseUrl: process.env.WHATSAPP_API_BASE_URL || "",
+    apiToken: process.env.WHATSAPP_API_TOKEN || "",
+    webhookSecret: process.env.WHATSAPP_WEBHOOK_SECRET || "",
+  },
   cookieSecure: process.env.COOKIE_SECURE ? bool(process.env.COOKIE_SECURE) : isProd,
   /**
    * Address search for "nearest pharmacy" (server only, never sent to the browser).

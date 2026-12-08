@@ -19,6 +19,8 @@ export const PERMISSIONS = [
   "promotions.write",
   "content.write",
   "staff.manage",
+  /** Work WhatsApp numbers of cashiers (personal contacts of staff). Super Admin only by default. */
+  "notifications.manage",
   "settings.manage",
   "audit.read",
 ] as const;

@@ -8,6 +8,7 @@ import { formatDateTime, formatKzt } from "@/lib/format";
 import { maskPhone } from "@/lib/phone";
 import { PhoneLookup } from "./PhoneLookup";
 import { pendingNotificationWhere } from "@/server/orders/notify";
+import { describeNotification } from "@/lib/notification-labels";
 import { AdminPagination, PageHeader, StatusPill, Table, Td, inputCls } from "@/components/admin/ui";
 
 export const metadata = { title: "Заявки" };
@@ -22,6 +23,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
   const q = typeof sp.q === "string" ? sp.q.trim().toUpperCase().slice(0, 20) : "";
   const showContacts = can(user, "orders.contacts");
   const lostNotices = sp.notify === "failed";
+  const waFailed = sp.wa === "failed";
   const page = Math.max(1, Number(sp.page) || 1);
   const where: Prisma.OrderWhereInput = {
     ...(scope === "all" ? {} : { pharmacyId: { in: scope } }),
@@ -29,9 +31,10 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
     ...(status ? { status } : {}),
     ...(q ? { publicId: { contains: q } } : {}),
     ...(lostNotices ? { AND: [pendingNotificationWhere()] } : {}),
+    ...(waFailed ? { notifications: { some: { status: "FAILED" as const } } } : {}),
   };
   const [orders, total, pharmacies, counts] = await Promise.all([
-    prisma.order.findMany({ where, orderBy: { createdAt: "desc" }, take: PAGE, skip: (page - 1) * PAGE, include: { pharmacy: { select: { addressRu: true } }, _count: { select: { items: true } } } }),
+    prisma.order.findMany({ where, orderBy: { createdAt: "desc" }, take: PAGE, skip: (page - 1) * PAGE, include: { pharmacy: { select: { addressRu: true } }, _count: { select: { items: true } }, notifications: { select: { status: true, attempts: true, lastError: true, provider: true } } } }),
     prisma.order.count({ where }),
     prisma.pharmacy.findMany({ where: scope === "all" ? {} : { id: { in: scope } }, orderBy: { sortOrder: "asc" }, select: { id: true, addressRu: true } }),
     prisma.order.groupBy({ by: ["status"], where: scope === "all" ? {} : { pharmacyId: { in: scope } }, _count: true }),
@@ -42,6 +45,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
     if (pharmacyId) u.set("pharmacy", pharmacyId);
     if (q) u.set("q", q);
     if (lostNotices) u.set("notify", "failed");
+    if (waFailed) u.set("wa", "failed");
     if (p > 1) u.set("page", String(p));
     return `/admin/orders${u.toString() ? `?${u}` : ""}`;
   };
@@ -49,6 +53,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
     <div>
       <PageHeader title="Заявки" description="Заявка становится заказом только после подтверждения оператором." />
       {lostNotices ? <p className="mb-3 text-sm text-warn-700">Показаны новые заявки, о которых не ушло e-mail-уведомление. <Link href="/admin/orders" className="underline">Показать все</Link></p> : null}
+      {waFailed ? <p className="mb-3 text-sm text-warn-700">Показаны заявки с ошибкой WhatsApp-уведомления. <Link href="/admin/orders" className="underline">Показать все</Link></p> : null}
       <div className="mb-4 flex flex-wrap gap-2">
         <Link href="/admin/orders" className={`rounded-full px-3 py-1.5 text-sm font-medium ${!status ? "bg-brand-600 text-white" : "bg-white border border-line"}`}>Все</Link>
         {ORDER_STATUSES.map((s) => (
@@ -69,10 +74,11 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
           <input name="q" defaultValue={q} className={inputCls} placeholder="S-XXXX" />
         </label>
         {lostNotices ? <input type="hidden" name="notify" value="failed" /> : null}
+        {waFailed ? <input type="hidden" name="wa" value="failed" /> : null}
         <button className="h-10 rounded-[var(--radius-md)] bg-brand-600 px-4 text-sm font-semibold text-white">Показать</button>
       </form>
       {showContacts ? <PhoneLookup /> : null}
-      <Table head={["Номер", "Создана", "Аптека", "Позиций", "Сумма", showContacts ? "Телефон" : "", "Статус", "Уведомление"]} empty={orders.length ? undefined : "Заявок нет"}>
+      <Table head={["Номер", "Создана", "Аптека", "Позиций", "Сумма", showContacts ? "Телефон" : "", "Статус", "E-mail", "WhatsApp"]} empty={orders.length ? undefined : "Заявок нет"}>
         {orders.map((o) => (
           <tr key={o.id} className="hover:bg-surface/60">
             <Td><Link href={`/admin/orders/${o.id}`} className="font-mono font-semibold text-brand-700 hover:underline">{o.publicId}</Link></Td>
@@ -83,6 +89,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
             <Td className="whitespace-nowrap font-mono text-xs">{showContacts && o.customerPhone.startsWith("+") ? maskPhone(o.customerPhone) : ""}</Td>
             <Td><StatusPill status={o.status} label={ORDER_STATUS_LABELS_RU[o.status]} /></Td>
             <Td className="text-xs">{o.notifiedAt ? "отправлено" : <span className="text-muted">{o.notifyError ?? "—"}</span>}</Td>
+            <Td className="text-xs">{o.notifications.length ? [...new Set(o.notifications.map((n) => describeNotification(n).label))].join(", ") : <span className="text-muted">—</span>}</Td>
           </tr>
         ))}
       </Table>

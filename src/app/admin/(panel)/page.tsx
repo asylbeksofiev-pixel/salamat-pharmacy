@@ -4,6 +4,8 @@ import { can, pharmacyScope } from "@/server/auth/permissions";
 import { prisma } from "@/server/db";
 import { getSettings } from "@/server/settings";
 import { emailConfigured, pendingNotificationWhere } from "@/server/orders/notify";
+import { notificationProblems } from "@/server/notifications/queue";
+import { providerStatus } from "@/server/notifications/registry";
 import { retentionRisk } from "@/server/retention";
 import { productionChecks } from "@/server/health";
 import { AdminForm } from "@/components/admin/AdminForm";
@@ -38,8 +40,10 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
   const orderScope = pharmacyScope(user, "orders.read");
   const orderWhere = orderScope === "all" ? {} : { pharmacyId: { in: orderScope } };
   const canOrders = can(user, "orders.read");
-  const [lostNotices, risk] = await Promise.all([
+  const wa = providerStatus();
+  const [lostNotices, waFailed, risk] = await Promise.all([
     canOrders ? prisma.order.count({ where: { ...orderWhere, ...pendingNotificationWhere() } }) : Promise.resolve(0),
+    canOrders && wa.active ? notificationProblems(orderScope) : Promise.resolve(0),
     can(user, "settings.manage") ? retentionRisk() : Promise.resolve(null),
   ]);
   const checks = can(user, "settings.manage") && env.isProd ? productionChecks() : [];
@@ -61,6 +65,13 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
         {sp.denied ? <Notice tone="danger">Недостаточно прав для открытого раздела.</Notice> : null}
         {env.showDemoData ? <Notice tone="warning">Включён показ демонстрационных данных (SHOW_DEMO_DATA). Отключите перед запуском.</Notice> : null}
         {!emailConfigured() && can(user, "settings.manage") ? <Notice tone="info">E-mail-уведомления о заявках не настроены (SMTP_*, OPERATOR_EMAILS). Заявки сохраняются в базе и видны в разделе «Заявки».</Notice> : null}
+        {wa.simulated && can(user, "settings.manage") ? <Notice tone="warning">WhatsApp работает в тестовом режиме (WHATSAPP_PROVIDER=mock): сообщения кассирам не отправляются.</Notice> : null}
+        {!wa.active && wa.selected !== "none" && can(user, "settings.manage") ? <Notice tone="info">WhatsApp-провайдер «{wa.selected}» выбран, но не подключён: уведомления кассирам не отправляются. См. docs/whatsapp-notifications.md.</Notice> : null}
+        {waFailed ? (
+          <Notice tone="danger" title="WhatsApp-уведомления не отправлены">
+            Заявок с ошибкой уведомления: <b>{waFailed}</b>. <Link href="/admin/orders?wa=failed" className="underline">Открыть список</Link> — в карточке заявки есть кнопка повторной отправки.
+          </Notice>
+        ) : null}
         {lostNotices ? (
           <Notice tone="danger" title="Уведомления о заявках не отправлены">
             <p>

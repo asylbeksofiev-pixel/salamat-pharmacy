@@ -4,5 +4,8 @@
   "installCommand": "npm ci",
   "buildCommand": "export MIGRATE_URL=\"${MIGRATION_DATABASE_URL:-${DATABASE_URL_UNPOOLED:-$DATABASE_URL}}\" && DATABASE_URL=\"$MIGRATE_URL\" npx prisma migrate deploy && DATABASE_URL=\"$MIGRATE_URL\" npx prisma db seed && next build",
   "regions": ["fra1"],
-  "crons": [{ "path": "/api/cron/retention", "schedule": "17 21 * * *" }]
+  "crons": [
+    { "path": "/api/cron/retention", "schedule": "17 21 * * *" },
+    { "path": "/api/cron/notifications", "schedule": "47 21 * * *" }
+  ]
 }

@@ -2,6 +2,7 @@ import { NextResponse, after } from "next/server";
 import { cookies } from "next/headers";
 import { createOrder } from "@/server/orders/create";
 import { notifyOperators } from "@/server/orders/notify";
+import { processDueNotifications } from "@/server/notifications/queue";
 import { currentClientHash, isSameOrigin, readJsonLimited } from "@/server/request";
 import { env } from "@/server/env";
 import { ORDER_COOKIE_PREFIX } from "@/server/orders/constants";
@@ -23,7 +24,12 @@ export async function POST(req: Request) {
       void _ok;
       return NextResponse.json(rest, { status: result.status });
     }
-    if (!result.duplicate) after(() => notifyOperators(result.orderId));
+    if (!result.duplicate) {
+      after(() => notifyOperators(result.orderId));
+      // WhatsApp notices are already queued in the database; this only sends them now. If it fails or the function is
+      // cut off, the retry cron and the "repeat" button in the admin panel pick them up.
+      after(() => processDueNotifications({ orderId: result.orderId }).catch((e) => logEvent("error", "order_notification_worker_failed", { error: (e as Error).name })));
+    }
     // Lets this browser (and only this one) see the request summary on the success page; no contact data is shown there.
     const jar = await cookies();
     jar.set(`${ORDER_COOKIE_PREFIX}${result.publicId}`, orderViewToken(result.publicId), { path: "/", maxAge: 60 * 60 * 24 * 7, httpOnly: true, sameSite: "lax", secure: env.cookieSecure });

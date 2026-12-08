@@ -40,6 +40,16 @@ enum OrderStatus {
   CANCELLED
 }
 
+/// State of one notification about a request. PENDING covers "waiting for the first send" and "waiting for a retry"
+/// (nextAttemptAt tells when). FAILED means the automatic attempts are used up or the error cannot be retried.
+enum NotificationStatus {
+  PENDING
+  SENDING
+  SENT
+  DELIVERED
+  FAILED
+}
+
 enum FulfillmentMethod {
   PICKUP
   DELIVERY
@@ -242,12 +252,13 @@ model Pharmacy {
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 
-  prices              Price[]
-  inventories         Inventory[]
-  orders              Order[]
-  managers            AdminUserPharmacy[]
-  promotionPharmacies PromotionPharmacy[]
-  photos              PharmacyPhoto[]
+  prices                 Price[]
+  inventories            Inventory[]
+  orders                 Order[]
+  managers               AdminUserPharmacy[]
+  promotionPharmacies    PromotionPharmacy[]
+  photos                 PharmacyPhoto[]
+  notificationRecipients BranchNotificationRecipient[]
 
   @@index([cityId])
 }
@@ -388,13 +399,63 @@ model Order {
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
 
-  items  OrderItem[]
-  events OrderEvent[]
-  notes  OrderNote[]
+  items         OrderItem[]
+  events        OrderEvent[]
+  notes         OrderNote[]
+  notifications OrderNotification[]
 
   @@index([status, createdAt])
   @@index([pharmacyId, status])
   @@index([createdAt])
+}
+
+/// Work WhatsApp number of a branch (a cashier desk or a named cashier) that receives notices about new requests.
+/// The number is a staff member's contact: it is shown and changed only with the notifications.manage permission and is
+/// never copied into orders, logs or public responses. No API tokens are stored here (they live in server env vars).
+model BranchNotificationRecipient {
+  id         String   @id @default(cuid())
+  pharmacyId String
+  pharmacy   Pharmacy @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  label      String // e.g. "Касса 1", "Дежурный провизор"
+  phone      String // E.164, +7XXXXXXXXXX
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  notifications OrderNotification[]
+
+  @@unique([pharmacyId, phone])
+  @@index([pharmacyId, isActive])
+}
+
+/// Outbox of notices about requests: written in the same transaction as the request, sent afterwards by the worker
+/// (src/server/notifications). One row per (request, event, recipient): dedupeKey makes a repeated enqueue harmless.
+/// Holds no customer data and no recipient number — the message text is built at send time from the request.
+model OrderNotification {
+  id                String                       @id @default(cuid())
+  orderId           String
+  order             Order                        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  recipientId       String?
+  recipient         BranchNotificationRecipient? @relation(fields: [recipientId], references: [id], onDelete: SetNull)
+  recipientLabel    String? // label at enqueue time, so the admin panel can name the cashier without the number
+  channel           String                       @default("WHATSAPP")
+  event             String                       @default("ORDER_CREATED")
+  dedupeKey         String                       @unique
+  provider          String // provider that handled it, e.g. "mock"
+  status            NotificationStatus           @default(PENDING)
+  attempts          Int                          @default(0)
+  lastAttemptAt     DateTime?
+  nextAttemptAt     DateTime                     @default(now())
+  providerMessageId String?
+  lastError         String? // short technical code/text without tokens or personal data
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  createdAt         DateTime                     @default(now())
+  updatedAt         DateTime                     @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([orderId])
+  @@index([providerMessageId])
 }
 
 model OrderItem {
@@ -704,33 +765,33 @@ model CatalogItemCategoryChange {
 /// review_status: auto (rule result) | approved / rejected (a person decided — automatic runs never overwrite these)
 /// | published | rolled_back.
 model CatalogPhotoResult {
-  productId      BigInt    @id @map("product_id")
-  article        String?
-  productName    String    @map("product_name")
-  matchStatus    String    @map("match_status")
-  matchMethod    String    @map("match_method")
-  confidence     Decimal   @db.Decimal(3, 2)
-  sourceName     String?   @map("source_name")
-  sourcePageUrl  String?   @map("source_page_url")
-  sourceImageUrl String?   @map("source_image_url")
-  storedImageUrl String?   @map("stored_image_url")
-  sourceLicense  String?   @map("source_license")
-  rightsStatus   String    @map("rights_status")
-  attribution    String?
-  manufacturer   String?
-  detectedGtin   String?   @map("detected_gtin")
-  width          Int?
-  height         Int?
-  fileSize       Int?      @map("file_size")
-  sha256         String?
-  reviewStatus   String    @default("auto") @map("review_status")
-  reason         String?
-  error          String?
-  runId          String?   @map("run_id")
-  checkedAt      DateTime  @map("checked_at")
-  publishedAt    DateTime? @map("published_at")
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @default(now()) @map("updated_at")
+  productId         BigInt    @id @map("product_id")
+  article           String?
+  productName       String    @map("product_name")
+  matchStatus       String    @map("match_status")
+  matchMethod       String    @map("match_method")
+  confidence        Decimal   @db.Decimal(3, 2)
+  sourceName        String?   @map("source_name")
+  sourcePageUrl     String?   @map("source_page_url")
+  sourceImageUrl    String?   @map("source_image_url")
+  storedImageUrl    String?   @map("stored_image_url")
+  sourceLicense     String?   @map("source_license")
+  rightsStatus      String    @map("rights_status")
+  attribution       String?
+  manufacturer      String?
+  detectedGtin      String?   @map("detected_gtin")
+  width             Int?
+  height            Int?
+  fileSize          Int?      @map("file_size")
+  sha256            String?
+  reviewStatus      String    @default("auto") @map("review_status")
+  reason            String?
+  error             String?
+  runId             String?   @map("run_id")
+  checkedAt         DateTime  @map("checked_at")
+  publishedAt       DateTime? @map("published_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @default(now()) @map("updated_at")
   /// How the published photo is served: "vercel_blob" (a copy in SALAMAT's Blob store, URL in stored_image_url) or
   /// "external_url" (the source's own public URL, nothing copied; stored_image_url stays empty).
   storage           String?

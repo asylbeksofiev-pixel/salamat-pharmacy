@@ -19,6 +19,7 @@ const NAV: { href: string; label: string; icon: IconName; perm: Permission }[] =
   { href: "/admin/import", label: "Импорт / экспорт", icon: "upload", perm: "catalog.import" },
   { href: "/admin/promotions", label: "Акции", icon: "gift", perm: "promotions.write" },
   { href: "/admin/content", label: "Страницы и FAQ", icon: "edit", perm: "content.write" },
+  { href: "/admin/notifications", label: "WhatsApp-получатели", icon: "user", perm: "notifications.manage" },
   { href: "/admin/staff", label: "Сотрудники и роли", icon: "user", perm: "staff.manage" },
   { href: "/admin/settings", label: "Настройки", icon: "settings", perm: "settings.manage" },
   { href: "/admin/audit", label: "История изменений", icon: "history", perm: "audit.read" },

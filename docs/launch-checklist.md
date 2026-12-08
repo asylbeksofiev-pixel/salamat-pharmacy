@@ -57,7 +57,8 @@
 | Домен и HTTPS | `APP_URL`, canonical, cookie Secure | `APP_URL` |
 | Секреты | хеширование IP, cron | `APP_SECRET`, `CRON_SECRET` |
 | SMTP (почтовый сервис) | уведомления операторам | `SMTP_*`, `OPERATOR_EMAILS` |
-| SMS / WhatsApp Business | уведомления покупателям — не реализовано, нужен провайдер | — |
+| WhatsApp-бот сети | уведомления кассирам о новых заявках: очередь, админка и mock готовы; реальный адаптер — после получения документации бота (`docs/whatsapp-notifications.md`) | `WHATSAPP_PROVIDER`, `WHATSAPP_API_*`, `CRON_SECRET` |
+| SMS / WhatsApp Business для покупателей | не реализовано, нужен провайдер | — |
 | API учётной системы SALAMAT | автоматическая синхронизация | `CATALOG_API_URL`, `CATALOG_API_TOKEN` |
 | CDN изображений | фото товаров | `IMAGE_HOSTS` |
 | Картографический сервис | карта всех аптек (сейчас: виджет Яндекс Карт без ключа на /pharmacies и странице филиала, ссылки на маршрут в Яндекс Картах; для подсказок и геокодера Яндекса — `YANDEX_SUGGEST_API_KEY`, `YANDEX_GEOCODER_API_KEY`) | — |

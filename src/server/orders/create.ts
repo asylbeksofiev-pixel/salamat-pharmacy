@@ -5,6 +5,7 @@ import { prisma } from "../db";
 import { getSettings } from "../settings";
 import { rateLimit } from "../rate-limit";
 import { buildQuote, type Quote } from "./quote";
+import { enqueueOrderNotifications } from "../notifications/queue";
 import { normalizeKzPhone } from "@/lib/phone";
 import { orderRequestSchema } from "@/lib/order-schema";
 
@@ -85,7 +86,7 @@ export async function createOrder(raw: unknown, clientHash: string): Promise<Cre
                 // Catalogue products are not ProductVariant rows: keep the name and SALAMAT article as the snapshot.
                 variantId: l.kind === "variant" ? l.variantId : null,
                 nameSnapshot: l.fullName,
-                skuSnapshot: l.kind === "variant" ? l.variantSlug : (l.article ?? `#${l.variantId}`),
+                skuSnapshot: l.article ?? (l.kind === "variant" ? l.variantSlug : `#${l.variantId}`),
                 quantity: l.quantity,
                 unitPriceKzt: l.unitPriceKzt,
                 lineTotalKzt: l.lineTotalKzt,
@@ -105,6 +106,8 @@ export async function createOrder(raw: unknown, clientHash: string): Promise<Cre
           },
           select: { id: true, publicId: true },
         });
+        // Same transaction: a saved request always has its WhatsApp notices queued (and none if it was not saved).
+        await enqueueOrderNotifications(tx, { id: created.id, pharmacyId: quote.pharmacy!.id });
         return created;
       });
       return { ok: true, publicId: order.publicId, orderId: order.id, duplicate: false };

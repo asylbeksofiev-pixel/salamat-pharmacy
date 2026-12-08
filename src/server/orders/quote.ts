@@ -148,7 +148,7 @@ export async function buildQuote(args: {
       variantId: v.id,
       kind: "variant",
       fullName: v.fullName,
-      article: null,
+      article: v.salamatSku ?? null,
       productSlug: v.product.slug,
       variantSlug: v.slug,
       imageUrl: v.imageUrl,

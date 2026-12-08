@@ -12,6 +12,8 @@ import { eraseOrderOnRequest, ordersByPhoneWhere } from "@/server/orders/privacy
 import { pharmacyScope } from "@/server/auth/permissions";
 import { maskPhone } from "@/lib/phone";
 import { notifyOperators, retryPendingNotifications } from "@/server/orders/notify";
+import { resendOrderNotifications } from "@/server/notifications/queue";
+import { activeProvider } from "@/server/notifications/registry";
 
 async function loadScoped(user: Parameters<Parameters<typeof guarded>[1]>[0], orderId: string) {
   const order = await prisma.order.findUnique({ where: { id: orderId } });
@@ -65,6 +67,21 @@ export const resendOrderNotice = guarded("orders.write", async (user, orderId: s
   await audit(user.id, "order.notify", "Order", order.id, `${order.publicId}: повторная отправка уведомления — ${ok ? "отправлено" : "ошибка"}`);
   revalidatePath(`/admin/orders/${order.id}`);
   return ok ? done("Уведомление отправлено") : fail("Не удалось отправить — причина указана в карточке заявки");
+});
+
+/**
+ * Repeats the WhatsApp notices of one request: failed ones are sent again, numbers added since get their notice, notices
+ * already sent are left alone (nobody is notified twice). Checks the staff member's right to this branch on the server.
+ */
+export const resendWhatsappNotices = guarded("orders.write", async (user, orderId: string) => {
+  const order = await loadScoped(user, orderId);
+  if (order.anonymizedAt) return fail("Данные заявки удалены — отправлять нечего");
+  if (!activeProvider()) return fail("WhatsApp не подключён (WHATSAPP_PROVIDER)");
+  const res = await resendOrderNotifications(order.id);
+  await audit(user.id, "order.notify", "Order", order.id, `${order.publicId}: повторная отправка WhatsApp — отправлено ${res.sent}, ошибок ${res.failed}`);
+  revalidatePath(`/admin/orders/${order.id}`);
+  if (!res.requeued && !res.sent) return fail("Нет уведомлений для повторной отправки");
+  return res.failed && !res.sent ? fail("Не удалось отправить — причина указана в блоке «WhatsApp-уведомления»") : done(`Отправлено: ${res.sent}`);
 });
 
 /** Dashboard button: re-sends all lost notices of the last days (same as the daily cron). */

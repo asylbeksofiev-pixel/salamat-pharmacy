@@ -3,7 +3,7 @@ import { FileDataProvider } from "@/server/import/providers";
 import { applyImport, createImportPreview } from "@/server/import/pipeline";
 
 export async function cleanCatalog() {
-  await prisma.$executeRawUnsafe(`TRUNCATE "OrderItem", "OrderEvent", "OrderNote", "Order", "PromotionVariant", "PromotionCategory", "PromotionPharmacy", "Promotion", "Price", "Inventory", "ProductVariant", "Product", "Brand", "ImportError", "ImportRow", "ImportJob", "RateLimitBucket", "AuditLog" CASCADE`);
+  await prisma.$executeRawUnsafe(`TRUNCATE "OrderItem", "OrderEvent", "OrderNote", "Order", "PromotionVariant", "PromotionCategory", "PromotionPharmacy", "Promotion", "Price", "Inventory", "ProductVariant", "Product", "Brand", "ImportError", "ImportRow", "ImportJob", "RateLimitBucket", "AuditLog", "OrderNotification" CASCADE`);
   await prisma.category.deleteMany({ where: { parentId: { not: null } } });
   await prisma.dataSource.deleteMany({ where: { code: { notIn: ["salamatfarmacia-kz", "manual"] } } });
 }

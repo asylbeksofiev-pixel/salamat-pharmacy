@@ -7,7 +7,9 @@ import { formatDateTime, formatKzt, formatPhone, telHref } from "@/lib/format";
 import { AdminForm } from "@/components/admin/AdminForm";
 import { AdminLink, Card, Field, PageHeader, StatusPill, Table, Td, TextArea, SelectField } from "@/components/admin/ui";
 import { Notice } from "@/components/ui/Feedback";
-import { addOrderNote, changeOrderStatus, eraseOrderData, resendOrderNotice } from "../actions";
+import { addOrderNote, changeOrderStatus, eraseOrderData, resendOrderNotice, resendWhatsappNotices } from "../actions";
+import { describeNotification } from "@/lib/notification-labels";
+import { providerStatus } from "@/server/notifications/registry";
 
 export const metadata = { title: "Заявка" };
 
@@ -23,6 +25,7 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
       items: { include: { variant: { select: { product: { select: { slug: true } }, slug: true } } } },
       events: { orderBy: { createdAt: "asc" }, include: { adminUser: { select: { name: true } } } },
       notes: { orderBy: { createdAt: "desc" }, include: { adminUser: { select: { name: true } } } },
+      notifications: { orderBy: { createdAt: "asc" } },
     },
   });
   if (!order || !canAccessPharmacy(user, "orders.read", order.pharmacyId)) notFound();
@@ -32,6 +35,8 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
   // Contacts are removed either by the retention term or on the customer's request (recorded in the audit log).
   const erasedOnRequest = order.anonymizedAt ? await prisma.auditLog.findFirst({ where: { action: "order.erase", entityId: order.id }, select: { id: true } }) : null;
   const next = ORDER_TRANSITIONS[order.status];
+  const wa = providerStatus();
+  const waNeedsAttention = order.notifications.some((n) => n.status === "FAILED") || (wa.active && order.notifications.length === 0);
   return (
     <div>
       <PageHeader title={`Заявка ${order.publicId}`} description={`Создана ${formatDateTime(order.createdAt)} · ${order.locale === "kk" ? "казахская версия сайта" : order.locale === "en" ? "английская версия сайта" : "русская версия сайта"}`} actions={<StatusPill status={order.status} label={ORDER_STATUS_LABELS_RU[order.status]} />} />
@@ -110,6 +115,32 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
             {canWrite && !order.notifiedAt && !order.anonymizedAt ? (
               <AdminForm action={resendOrderNotice.bind(null, order.id)} submitLabel="Отправить уведомление ещё раз" submitVariant="secondary" inline className="mt-2" />
             ) : null}
+          </Card>
+          <Card title="WhatsApp-уведомления">
+            {!wa.active ? (
+              <p className="text-sm text-muted">WhatsApp не подключён: уведомления кассирам не отправляются. Заявка сохранена и видна в админке.</p>
+            ) : (
+              <>
+                {wa.simulated ? <p className="mb-2 text-xs font-semibold text-warn-700">Тестовый режим (mock): сообщения никуда не отправляются.</p> : null}
+                <ul className="flex flex-col gap-2 text-sm">
+                  {order.notifications.map((n) => {
+                    const d = describeNotification(n);
+                    return (
+                      <li key={n.id} className="rounded-[var(--radius-md)] bg-surface p-2.5">
+                        <p className="flex flex-wrap items-center gap-x-2"><span className="font-medium">{n.recipientLabel ?? "Получатель не назначен"}</span><span className={d.tone === "bad" ? "font-semibold text-accent-600" : d.tone === "ok" ? "font-semibold text-brand-700" : "text-warn-700"}>{d.label}</span></p>
+                        <p className="mt-0.5 text-xs text-muted">Попыток: {n.attempts}{n.lastAttemptAt ? ` · последняя ${formatDateTime(n.lastAttemptAt)}` : ""}{n.status === "PENDING" && n.attempts > 0 ? ` · следующая ${formatDateTime(n.nextAttemptAt)}` : ""}</p>
+                        {n.lastError ? <p className="text-xs text-muted">Причина: <span className="font-mono">{n.lastError}</span>{d.hint ? ` — ${d.hint}` : ""}</p> : null}
+                        {n.providerMessageId ? <p className="text-xs text-muted">Сообщение провайдера: <span className="font-mono break-all">{n.providerMessageId}</span></p> : null}
+                      </li>
+                    );
+                  })}
+                  {!order.notifications.length ? <li className="text-muted">Уведомлений нет (заявка создана до подключения WhatsApp).</li> : null}
+                </ul>
+                {canWrite && waNeedsAttention && !order.anonymizedAt ? (
+                  <AdminForm action={resendWhatsappNotices.bind(null, order.id)} submitLabel="Повторить отправку в WhatsApp" submitVariant="secondary" inline className="mt-3" />
+                ) : null}
+              </>
+            )}
           </Card>
           {canErase ? (
             <Card title="Обращение покупателя об удалении данных">
