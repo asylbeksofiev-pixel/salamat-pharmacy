@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireStaffPage } from "@/server/auth/session";
 import { can, pharmacyScope } from "@/server/auth/permissions";
 import { prisma } from "@/server/db";
@@ -33,6 +34,8 @@ function Stat({ label, value, href, icon, tone = "neutral" }: { label: string; v
 export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
   const user = await requireStaffPage("dashboard.view");
   const sp = await searchParams;
+  // Counter staff have nothing else here: straight to the pickup desk.
+  if (user.roles.every((r) => r === "CASHIER")) redirect(sp.denied ? "/admin/pickup?denied=1" : "/admin/pickup");
   const settings = await getSettings();
   const staleSince = hoursAgo(settings.offerPolicy.stockStaleHours);
   const orderScope = pharmacyScope(user, "orders.read");

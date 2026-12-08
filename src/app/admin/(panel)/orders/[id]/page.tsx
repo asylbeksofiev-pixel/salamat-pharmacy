@@ -11,6 +11,9 @@ import { addOrderNote, changeOrderStatus, eraseOrderData, resendOrderNotice } fr
 
 export const metadata = { title: "Заявка" };
 
+const VIA_RU: Record<string, string> = { barcode: "выдача по штрихкоду", manual_code: "выдача по коду из 6 цифр", order_card: "в карточке заявки" };
+const REVOKED_RU: Record<string, string> = { issued: "заказ выдан", cancelled: "заказ отменён", anonymized: "данные обезличены", expired: "истёк срок" };
+
 const STOCK_RU: Record<string, string> = { IN_STOCK: "было в наличии", LOW_STOCK: "оставалось мало", ON_REQUEST: "под заказ", OUT_OF_STOCK: "не было", UNKNOWN: "не подтверждено" };
 
 export default async function OrderPage({ params }: PageProps<"/admin/orders/[id]">) {
@@ -23,6 +26,8 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
       items: { include: { variant: { select: { product: { select: { slug: true } }, slug: true } } } },
       events: { orderBy: { createdAt: "asc" }, include: { adminUser: { select: { name: true } } } },
       notes: { orderBy: { createdAt: "desc" }, include: { adminUser: { select: { name: true } } } },
+      pickupCode: { select: { expiresAt: true, revokedAt: true, revokedReason: true } },
+      issuedBy: { select: { name: true } },
     },
   });
   if (!order || !canAccessPharmacy(user, "orders.read", order.pharmacyId)) notFound();
@@ -64,7 +69,7 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
                 <li key={e.id} className="flex flex-wrap gap-x-2">
                   <span className="text-muted">{formatDateTime(e.createdAt)}</span>
                   <span className="font-medium">{e.fromStatus ? `${ORDER_STATUS_LABELS_RU[e.fromStatus]} → ` : ""}{ORDER_STATUS_LABELS_RU[e.toStatus]}</span>
-                  <span className="text-muted">{e.adminUser?.name ?? "сайт"}</span>
+                  <span className="text-muted">{e.adminUser?.name ?? "сайт"}{e.via && VIA_RU[e.via] ? ` · ${VIA_RU[e.via]}` : ""}</span>
                   {e.note ? <span className="w-full text-ink-soft">«{e.note}»</span> : null}
                 </li>
               ))}
@@ -106,6 +111,19 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
           <Card title="Получение">
             <p className="text-sm"><b>{order.fulfillment === "PICKUP" ? "Самовывоз" : "Доставка"}</b> — {order.pharmacy.addressRu}</p>
             <p className="mt-1 text-sm text-muted">Телефон аптеки: {order.pharmacy.phones.map(formatPhone).join(", ")}</p>
+            {order.issuedAt ? (
+              <p className="mt-2 text-sm"><b>Выдан</b> {formatDateTime(order.issuedAt)} · {order.issuedBy?.name ?? "сотрудник удалён"}</p>
+            ) : null}
+            <p className="mt-2 text-sm">
+              <span className="text-muted">Код выдачи (штрихкод и 6 цифр): </span>
+              {!order.pickupCode
+                ? "ещё не создан — появится, когда покупатель откроет страницу заказа"
+                : order.pickupCode.revokedAt
+                  ? `не действует с ${formatDateTime(order.pickupCode.revokedAt)} (${REVOKED_RU[order.pickupCode.revokedReason ?? ""] ?? "отозван"})`
+                  : order.pickupCode.expiresAt <= new Date()
+                    ? `истёк ${formatDateTime(order.pickupCode.expiresAt)}`
+                    : `действует до ${formatDateTime(order.pickupCode.expiresAt)}`}
+            </p>
             <p className="mt-2 text-xs text-muted">Уведомление: {order.notifiedAt ? `отправлено ${formatDateTime(order.notifiedAt)}` : (order.notifyError ?? "не отправлено")}</p>
             {canWrite && !order.notifiedAt && !order.anonymizedAt ? (
               <AdminForm action={resendOrderNotice.bind(null, order.id)} submitLabel="Отправить уведомление ещё раз" submitVariant="secondary" inline className="mt-2" />

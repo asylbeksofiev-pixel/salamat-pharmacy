@@ -7,6 +7,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../db";
 import { audit } from "../audit";
 import { normalizeKzPhone } from "@/lib/phone";
+import { revokePickupCode } from "./pickup";
 
 export const ACTIVE_ORDER_STATUSES = ["NEW", "PROCESSING", "CONFIRMED", "READY"] as const;
 
@@ -23,6 +24,8 @@ export async function scrubOrders(tx: Prisma.TransactionClient, orderIds: string
     data: { customerName: "—", customerPhone: "—", customerComment: null, deliveryAddress: null, clientIpHash: null, anonymizedAt: new Date() },
   });
   await tx.orderNote.updateMany({ where: { orderId: { in: orderIds } }, data: { body: REMOVED_NOTE[reason] } });
+  // Pickup codes of anonymised requests never work again (the request is finished or cancelled by now).
+  await revokePickupCode(tx, orderIds, "anonymized");
   await tx.orderEvent.updateMany({ where: { orderId: { in: orderIds }, note: { not: null } }, data: { note: null } });
   return res.count;
 }
@@ -58,6 +61,7 @@ export async function eraseOrderOnRequest(o: { orderId: string; actorId: string 
     if (cancel) {
       await tx.order.update({ where: { id: order.id }, data: { status: "CANCELLED" } });
       await tx.orderEvent.create({ data: { orderId: order.id, fromStatus: order.status, toStatus: "CANCELLED", adminUserId: o.actorId } });
+      await revokePickupCode(tx, [order.id], "cancelled");
     }
     await scrubOrders(tx, [order.id], "request");
     await audit(o.actorId, "order.erase", "Order", order.id, `${order.publicId}: данные покупателя удалены по обращению «${o.reference.trim()}»${cancel ? ", заявка отменена" : ""}`, undefined, tx);

@@ -12,6 +12,7 @@ import { eraseOrderOnRequest, ordersByPhoneWhere } from "@/server/orders/privacy
 import { pharmacyScope } from "@/server/auth/permissions";
 import { maskPhone } from "@/lib/phone";
 import { notifyOperators, retryPendingNotifications } from "@/server/orders/notify";
+import { extendPickupCodeForReady, revokePickupCode } from "@/server/orders/pickup";
 
 async function loadScoped(user: Parameters<Parameters<typeof guarded>[1]>[0], orderId: string) {
   const order = await prisma.order.findUnique({ where: { id: orderId } });
@@ -26,10 +27,16 @@ export const changeOrderStatus = guarded("orders.write", async (user, orderId: s
   const order = await loadScoped(user, orderId);
   if (!canTransition(order.status, to)) return fail(`Переход «${ORDER_STATUS_LABELS_RU[order.status]}» → «${ORDER_STATUS_LABELS_RU[to]}» недоступен`);
   await prisma.$transaction(async (tx) => {
-    // Optimistic check: the status must not have changed since the page was loaded.
-    const res = await tx.order.updateMany({ where: { id: order.id, status: order.status }, data: { status: to } });
+    // Optimistic check: the status must not have changed since the page was loaded. "Completed" here means handed
+    // over without the customer's code (e.g. identity checked by phone): the time and staff member are kept as well.
+    const issued = to === "COMPLETED" ? { issuedAt: new Date(), issuedById: user.id } : {};
+    const res = await tx.order.updateMany({ where: { id: order.id, status: order.status }, data: { status: to, ...issued } });
     if (res.count === 0) throw new Error("Статус уже изменён другим сотрудником — обновите страницу");
-    await tx.orderEvent.create({ data: { orderId: order.id, fromStatus: order.status, toStatus: to, adminUserId: user.id, note } });
+    // The customer's barcode and 6-digit code stop working once the order is finished either way.
+    if (to === "COMPLETED") await revokePickupCode(tx, [order.id], "issued");
+    if (to === "CANCELLED") await revokePickupCode(tx, [order.id], "cancelled");
+    if (to === "READY") await extendPickupCodeForReady(tx, order.id);
+    await tx.orderEvent.create({ data: { orderId: order.id, fromStatus: order.status, toStatus: to, adminUserId: user.id, note, via: "order_card", ...(issued.issuedAt ? { createdAt: issued.issuedAt } : {}) } });
     await audit(user.id, "order.status", "Order", order.id, `${order.publicId}: ${ORDER_STATUS_LABELS_RU[order.status]} → ${ORDER_STATUS_LABELS_RU[to]}`, { from: order.status, to }, tx);
   });
   revalidatePath(`/admin/orders/${order.id}`);

@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "./db";
 import { getSettings } from "./settings";
 import { ACTIVE_ORDER_STATUSES, scrubOrders } from "./orders/privacy";
+import { releaseExpiredPickupCodes, revokePickupCode } from "./orders/pickup";
 
 const BATCH = 500;
 
@@ -42,7 +43,10 @@ export async function runRetention(): Promise<{ anonymized: number; days: number
         for (const o of stale) {
           // Only if the status has not changed since it was read (an operator may be working on it right now).
           const res = await tx.order.updateMany({ where: { id: o.id, status: o.status }, data: { status: "CANCELLED" } });
-          if (res.count) await tx.orderEvent.create({ data: { orderId: o.id, fromStatus: o.status, toStatus: "CANCELLED" } });
+          if (res.count) {
+            await tx.orderEvent.create({ data: { orderId: o.id, fromStatus: o.status, toStatus: "CANCELLED" } });
+            await revokePickupCode(tx, [o.id], "cancelled");
+          }
         }
         activeExpired += await scrubOrders(tx, stale.map((o) => o.id), "retention");
       });
@@ -50,6 +54,8 @@ export async function runRetention(): Promise<{ anonymized: number; days: number
     }
   }
 
+  // Expired pickup codes free their 6 digits for later orders (the barcode keeps saying "expired").
+  await releaseExpiredPickupCodes();
   await prisma.rateLimitBucket.deleteMany({ where: { windowStart: { lt: new Date(Date.now() - 2 * 86400_000) } } });
   await prisma.adminSession.deleteMany({ where: { expiresAt: { lt: new Date() } } });
   if (anonymized) await prisma.auditLog.create({ data: { action: "orders.anonymize", entityType: "Order", summary: `Обезличено завершённых и отменённых заявок: ${anonymized} (старше ${days} дн.)` } });
