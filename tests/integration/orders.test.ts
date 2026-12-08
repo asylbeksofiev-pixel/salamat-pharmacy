@@ -87,6 +87,28 @@ describe("pickup requests", () => {
     expect(await prisma.order.count()).toBe(0);
   });
 
+  it("the server checks the chosen pharmacy: closed, removed, unknown and not-accepting ones are refused", async () => {
+    const { sal1, sal2, v200 } = await setup();
+    const items = [{ variantId: v200.id, quantity: 1, seenPriceKzt: 300 }];
+    // The pharmacy id sent by the browser is stored with the request.
+    const ok = await createOrder(order({ pharmacyId: sal2.id, items: [{ variantId: v200.id, quantity: 1, seenPriceKzt: 320 }] }), "client-pick-1");
+    expect(ok.ok).toBe(true);
+    expect((await prisma.order.findFirstOrThrow({ where: { pharmacyId: sal2.id } })).pharmacyId).toBe(sal2.id);
+    // Unknown id (a stale cookie or a forged value).
+    const unknown = await createOrder(order({ pharmacyId: "does-not-exist", items }), "client-pick-2");
+    expect(unknown).toMatchObject({ ok: false, status: 400, errors: { pharmacyId: "pharmacyRequired" } });
+    // Closed pharmacy: refused, nothing is saved for it.
+    await prisma.pharmacy.update({ where: { id: sal1.id }, data: { isActive: false } });
+    const closed = await createOrder(order({ pharmacyId: sal1.id, items }), "client-pick-3");
+    expect(closed).toMatchObject({ ok: false, status: 400, errors: { pharmacyId: "pharmacyRequired" } });
+    expect(await prisma.order.count({ where: { pharmacyId: sal1.id } })).toBe(0);
+    // Open but not accepting online requests.
+    await prisma.pharmacy.update({ where: { id: sal1.id }, data: { isActive: true, acceptsOrders: false } });
+    const paused = await createOrder(order({ pharmacyId: sal1.id, items }), "client-pick-4");
+    expect(paused).toMatchObject({ ok: false, status: 409, code: "pharmacy_not_accepting" });
+    await prisma.pharmacy.update({ where: { id: sal1.id }, data: { acceptsOrders: true } });
+  });
+
   it("accepts unknown-price items as 'to be confirmed' lines without a total", async () => {
     const { sal1, v200 } = await setup();
     await prisma.price.deleteMany({ where: { variantId: v200.id, pharmacyId: sal1.id } });

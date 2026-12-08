@@ -15,6 +15,7 @@ afterEach(() => {
   delete process.env.YANDEX_GEOCODER_API_KEY;
   delete process.env.YANDEX_SUGGEST_API_KEY;
   delete process.env.GEOCODER;
+  delete process.env.YANDEX_GEOCODER_CACHE;
 });
 
 describe("address geocoding for the nearest pharmacy", () => {
@@ -120,5 +121,52 @@ describe("address geocoding for the nearest pharmacy", () => {
     expect(url).toContain("suggest-maps.yandex.ru/v1/suggest");
     expect(url).toContain("strict_bounds=1");
     expect(url).toContain("types=house%2Cstreet");
+  });
+});
+
+const yandexHit = (pos: string, country = "KZ", kind = "house") => ({
+  response: { GeoObjectCollection: { featureMember: [{ GeoObject: { Point: { pos }, metaDataProperty: { GeocoderMetaData: { kind, text: "Казахстан, адрес", Address: { country_code: country } } } } }] } },
+});
+
+describe("outside the service area and provider terms", () => {
+  it("tells a precise Kazakh address outside Astana apart from an unknown one (OpenStreetMap)", async () => {
+    vi.stubGlobal("fetch", respond([{ lat: "43.238", lon: "76.889", display_name: "Алматы, Абая 10" }]));
+    const { addressOutsideArea } = await load({ YANDEX_GEOCODER_API_KEY: "", GEOCODER: "" });
+    expect(await addressOutsideArea("Абая 10 Алматы", "ru")).toBe(true);
+    vi.stubGlobal("fetch", respond([]));
+    expect(await addressOutsideArea("ывфапр", "ru")).toBe(false);
+    vi.stubGlobal("fetch", respond([{ lat: "51.1656", lon: "71.4330", display_name: "Астана" }]));
+    expect(await addressOutsideArea("Кенесары 40", "ru")).toBe(false);
+  });
+
+  it("a geocoder failure while checking is 'unknown', never 'outside'", async () => {
+    vi.stubGlobal("fetch", respond({}, 500));
+    const { addressOutsideArea } = await load({ YANDEX_GEOCODER_API_KEY: "", GEOCODER: "" });
+    expect(await addressOutsideArea("Абая 10 Алматы", "ru")).toBe(false);
+  });
+
+  it("Yandex: outside means a precise place in Kazakhstan; a foreign match is not 'outside the area'", async () => {
+    vi.stubGlobal("fetch", respond(yandexHit("76.889 43.238")));
+    const { addressOutsideArea } = await load({ YANDEX_GEOCODER_API_KEY: "k", GEOCODER: "" });
+    expect(await addressOutsideArea("Абая 10 Алматы", "ru")).toBe(true);
+    vi.stubGlobal("fetch", respond(yandexHit("37.6 55.7", "RU")));
+    expect(await addressOutsideArea("Абая 10", "ru")).toBe(false);
+    vi.stubGlobal("fetch", respond(yandexHit("76.889 43.238", "KZ", "locality")));
+    expect(await addressOutsideArea("Алматы", "ru")).toBe(true); // a city is still clearly outside the area
+  });
+
+  it("does not keep Yandex answers unless the owner confirmed a licence that allows it", async () => {
+    const fetchMock = respond(yandexHit("71.42 51.09"));
+    vi.stubGlobal("fetch", fetchMock);
+    const off = await load({ YANDEX_GEOCODER_API_KEY: "k", GEOCODER: "" });
+    await off.geocodeCandidates("Мангилик Ел 59 без кэша", "ru");
+    await off.geocodeCandidates("Мангилик Ел 59 без кэша", "ru");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    const on = await load({ YANDEX_GEOCODER_API_KEY: "k", GEOCODER: "", YANDEX_GEOCODER_CACHE: "1" });
+    fetchMock.mockClear();
+    await on.geocodeCandidates("Мангилик Ел 59 с кэшем", "ru");
+    await on.geocodeCandidates("Мангилик Ел 59 с кэшем", "ru");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

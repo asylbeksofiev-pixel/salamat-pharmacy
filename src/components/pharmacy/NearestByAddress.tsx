@@ -48,11 +48,20 @@ const SUGGEST_DELAY_MS = 350;
 const MIN_CHARS = 3;
 
 
+export interface AddressRanking {
+  origin: Point;
+  label: string;
+  provider: string;
+  results: { id: string; km: number }[];
+}
+
 export function NearestByAddress({
   pharmacies,
   provider,
   suggestions: suggestEnabled,
   missingCoords,
+  variant = "page",
+  onRanked,
 }: {
   /** Active pharmacies that have coordinates (only they can be ranked by distance). */
   pharmacies: NearestPharmacy[];
@@ -61,8 +70,19 @@ export function NearestByAddress({
   suggestions: boolean;
   /** Active pharmacies without coordinates (not ranked; listed below the block). */
   missingCoords: number;
+  /**
+   * "dialog": the pharmacy picker. No own heading or frame and no result list: the picker shows one list of all
+   * pharmacies ordered by the distances reported through onRanked (null when there is no ranking any more).
+   */
+  variant?: "page" | "dialog";
+  onRanked?: (ranking: AddressRanking | null) => void;
 }) {
   const { t, locale, pharmacy: selected } = useSite();
+  const inDialog = variant === "dialog";
+  const rankedRef = useRef(onRanked);
+  useEffect(() => {
+    rankedRef.current = onRanked;
+  }, [onRanked]);
   const uid = useId();
   const inputId = `${uid}-address`;
   const listId = `${uid}-suggestions`;
@@ -130,6 +150,10 @@ export function NearestByAddress({
     return () => clearTimeout(timer);
   }, [value, picked, suggestEnabled, locale]);
 
+  useEffect(() => {
+    rankedRef.current?.(state.kind === "done" ? { origin: state.point, label: state.label, provider: state.provider, results: state.results } : null);
+  }, [state]);
+
   const closeList = () => {
     setOpen(false);
     setActive(-1);
@@ -162,7 +186,7 @@ export function NearestByAddress({
         setState({ kind: "choose", choices: data.choices });
       } else if (res.ok && data.point) {
         setState({ kind: "done", label: data.label, point: data.point, provider: data.provider, results: data.results ?? [] });
-      } else if (res.status === 404) setState({ kind: "error", message: t.pharmacy.addressNotFound, retry: false });
+      } else if (res.status === 404) setState({ kind: "error", message: data?.error === "outside_area" ? t.pharmacy.addressOutsideArea : t.pharmacy.addressNotFound, retry: false });
       else if (res.status === 400) setState({ kind: "error", message: t.pharmacy.addressTooShort, retry: false });
       else if (res.status === 429) setState({ kind: "error", message: t.search.rateLimited, retry: true });
       else setState({ kind: "error", message: t.pharmacy.addressUnavailable, retry: true });
@@ -230,6 +254,14 @@ export function NearestByAddress({
 
   // Not every pharmacy can be ranked without coordinates: say so plainly instead of searching.
   if (!pharmacies.length || provider === "off") {
+    if (inDialog) {
+      return (
+        <p className="flex items-start gap-2 text-sm text-ink-soft">
+          <Icon name="info" size={18} className="mt-0.5 shrink-0 text-brand-600" />
+          {!pharmacies.length ? t.pharmacy.addressNoCoords : t.pharmacy.addressOff}
+        </p>
+      );
+    }
     return (
       <section aria-labelledby="address-nearest-title" className="rounded-[var(--radius-2xl)] border border-line bg-white p-4 shadow-[var(--shadow-card)] sm:p-5">
         <h2 id="address-nearest-title" className="flex items-center gap-2 text-lg font-semibold text-ink">
@@ -248,16 +280,22 @@ export function NearestByAddress({
   const visible = all ? results : results.slice(0, SHOWN);
   const nf = localeTags[locale];
 
+  const Wrapper = inDialog ? "div" : "section";
   return (
-    <section aria-labelledby="address-nearest-title" className="rounded-[var(--radius-2xl)] border border-line bg-white p-4 shadow-[var(--shadow-card)] sm:p-5">
-      <h2 id="address-nearest-title" className="flex items-center gap-2 text-lg font-semibold text-ink">
-        <Icon name="pin" size={20} className="shrink-0 text-brand-600" />
-        {t.pharmacy.addressSearchTitle}
-      </h2>
-      <form onSubmit={onSubmit} className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end" noValidate role="search" aria-labelledby="address-nearest-title">
+    <Wrapper
+      {...(inDialog ? {} : { "aria-labelledby": "address-nearest-title" })}
+      className={inDialog ? undefined : "rounded-[var(--radius-2xl)] border border-line bg-white p-4 shadow-[var(--shadow-card)] sm:p-5"}
+    >
+      {inDialog ? null : (
+        <h2 id="address-nearest-title" className="flex items-center gap-2 text-lg font-semibold text-ink">
+          <Icon name="pin" size={20} className="shrink-0 text-brand-600" />
+          {t.pharmacy.addressSearchTitle}
+        </h2>
+      )}
+      <form onSubmit={onSubmit} className={cn("flex flex-col gap-2 sm:flex-row sm:items-end", !inDialog && "mt-3")} noValidate role="search" aria-label={inDialog ? t.pharmacy.addressSearchTitle : undefined} aria-labelledby={inDialog ? undefined : "address-nearest-title"}>
         <div className="relative min-w-0 flex-1">
           <label htmlFor={inputId} className="mb-1.5 block text-sm font-semibold text-ink">
-            {t.pharmacy.addressLabel}
+            {inDialog ? t.pharmacy.addressLabelDialog : t.pharmacy.addressLabel}
           </label>
           <div className="relative">
             <input
@@ -402,7 +440,7 @@ export function NearestByAddress({
 
       {state.kind === "done" && !results.length ? <p className="mt-2 text-sm text-ink-soft">{t.pharmacy.addressNoResults}</p> : null}
 
-      {state.kind === "done" && results.length ? (
+      {state.kind === "done" && results.length && !inDialog ? (
         <>
           <ol className="mt-3 flex flex-col divide-y divide-line rounded-[var(--radius-xl)] border border-line">
             {visible.map((r, i) => {
@@ -465,6 +503,6 @@ export function NearestByAddress({
           </p>
         </>
       ) : null}
-    </section>
+    </Wrapper>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 // Modal and Drawer built on the native <dialog>: focus is trapped, Escape closes, focus returns to the trigger.
 // Opening and closing are animated (CSS in globals.css); content stays mounted until the close animation ends.
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cn } from "./cn";
 import { Icon } from "../icons";
 
@@ -14,13 +14,33 @@ interface DialogProps {
   closeLabel: string;
   className?: string;
   description?: ReactNode;
+  /** Wider dialog that fills the screen height on phones (header and footer stay fixed, the body scrolls). */
+  tall?: boolean;
 }
 
 const CLOSE_FALLBACK_MS = 260;
 
+// Page scroll stays locked while any dialog is open (a dialog opened on top of another must not unlock it on close).
+let openDialogs = 0;
+function lockScroll() {
+  openDialogs += 1;
+  document.documentElement.style.overflow = "hidden";
+}
+function unlockScroll() {
+  openDialogs = Math.max(0, openDialogs - 1);
+  if (openDialogs === 0) document.documentElement.style.overflow = "";
+}
+
 function useDialog(open: boolean, onClose: () => void) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<Element | null>(null);
+  const locked = useRef(false);
+  // Unlock the page as soon as the dialog closes (not a task later, when the "close" event arrives).
+  const release = useCallback(() => {
+    if (!locked.current) return;
+    locked.current = false;
+    unlockScroll();
+  }, []);
   const onCloseRef = useRef(onClose);
   // Keep content rendered while the closing animation plays.
   const [mounted, setMounted] = useState(open);
@@ -38,7 +58,13 @@ function useDialog(open: boolean, onClose: () => void) {
       if (!d.open) {
         opener.current = document.activeElement;
         d.showModal();
-        document.documentElement.style.overflow = "hidden";
+        // A dialog may name what gets focus first (the title of a long dialog, so it is read out and no button
+        // is pre-selected); otherwise the browser focuses the first control.
+        d.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+        if (!locked.current) {
+          locked.current = true;
+          lockScroll();
+        }
       }
       return;
     }
@@ -52,6 +78,7 @@ function useDialog(open: boolean, onClose: () => void) {
       d.removeEventListener("animationend", onEnd);
       delete d.dataset.closing;
       d.close();
+      release();
       setMounted(false);
     };
     const onEnd = (e: AnimationEvent) => {
@@ -63,13 +90,13 @@ function useDialog(open: boolean, onClose: () => void) {
       window.clearTimeout(timer);
       d.removeEventListener("animationend", onEnd);
     };
-  }, [open]);
+  }, [open, release]);
 
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
     const handleClose = () => {
-      document.documentElement.style.overflow = "";
+      release();
       if (opener.current instanceof HTMLElement) opener.current.focus();
     };
     // Escape: let the parent close us so the exit animation runs.
@@ -82,14 +109,14 @@ function useDialog(open: boolean, onClose: () => void) {
     return () => {
       d.removeEventListener("close", handleClose);
       d.removeEventListener("cancel", handleCancel);
-      document.documentElement.style.overflow = "";
+      release();
     };
-  }, []);
+  }, [release]);
 
   return { ref, mounted };
 }
 
-export function Modal({ open, onClose, title, children, footer, closeLabel, className, description }: DialogProps) {
+export function Modal({ open, onClose, title, children, footer, closeLabel, className, description, tall = false }: DialogProps) {
   const { ref, mounted } = useDialog(open, onClose);
   const titleId = useId();
   return (
@@ -100,15 +127,16 @@ export function Modal({ open, onClose, title, children, footer, closeLabel, clas
         if (e.target === e.currentTarget) onClose();
       }}
       className={cn(
-        "sal-modal m-auto w-[min(32rem,calc(100vw-2rem))] rounded-[var(--radius-xl)] bg-white p-0 text-ink shadow-[var(--shadow-pop)] backdrop:bg-ink/45 backdrop:backdrop-blur-[2px]",
+        "sal-modal m-auto rounded-[var(--radius-xl)] bg-white p-0 text-ink shadow-[var(--shadow-pop)] backdrop:bg-ink/45 backdrop:backdrop-blur-[2px]",
+        tall ? "w-[min(44rem,calc(100vw-1rem))] max-w-none" : "w-[min(32rem,calc(100vw-2rem))]",
         className,
       )}
     >
       {mounted ? (
-        <div className="flex max-h-[85vh] flex-col">
+        <div className={cn("flex flex-col", tall ? "h-[min(46rem,calc(100dvh-1rem))] max-h-[calc(100dvh-1rem)]" : "max-h-[85vh]")}>
           <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
             <div>
-              <h2 id={titleId} className="text-lg font-semibold">
+              <h2 id={titleId} className="text-lg font-semibold outline-none" tabIndex={tall ? -1 : undefined} data-autofocus={tall ? "" : undefined}>
                 {title}
               </h2>
               {description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
@@ -117,8 +145,8 @@ export function Modal({ open, onClose, title, children, footer, closeLabel, clas
               <Icon name="close" />
             </button>
           </div>
-          <div className="overflow-y-auto px-5 py-4">{children}</div>
-          {footer ? <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-4">{footer}</div> : null}
+          <div className={cn("overflow-x-hidden overflow-y-auto px-5 py-4", tall && "min-h-0 flex-1 overscroll-contain")}>{children}</div>
+          {footer ? <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div> : null}
         </div>
       ) : null}
     </dialog>

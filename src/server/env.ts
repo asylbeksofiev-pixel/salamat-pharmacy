@@ -40,7 +40,15 @@ export const env = {
     mode: (process.env.GEOCODER || "").toLowerCase(),
     yandexGeocoderKey: process.env.YANDEX_GEOCODER_API_KEY || "",
     yandexSuggestKey: process.env.YANDEX_SUGGEST_API_KEY || "",
+    /** Yandex answers may be cached only on a paid licence (see docs/pharmacy-picker.md); off unless YANDEX_GEOCODER_CACHE=1. */
+    yandexCacheAllowed: process.env.YANDEX_GEOCODER_CACHE === "1",
   },
+  /**
+   * YANDEX_MAPS_API_KEY: key of the Yandex JavaScript API (restrict it to the site's address in the developer cabinet:
+   * it is visible in the browser). With it the pharmacy picker gets an interactive map (markers ↔ list); without it the
+   * keyless map widget is used and the list drives the map only.
+   */
+  yandexMapsKey: process.env.YANDEX_MAPS_API_KEY || "",
 };
 
 export function assertSecretConfigured() {

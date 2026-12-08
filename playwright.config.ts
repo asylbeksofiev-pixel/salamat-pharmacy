@@ -10,7 +10,15 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   reporter: [["list"]],
-  use: { baseURL: `http://localhost:${port}`, trace: "off", locale: "ru-RU", timezoneId: "Asia/Almaty" },
+  use: {
+    baseURL: `http://localhost:${port}`,
+    trace: "off",
+    locale: "ru-RU",
+    timezoneId: "Asia/Almaty",
+    // The first-visit pharmacy dialog is not what most tests are about: they start as a visitor who already closed it.
+    // e2e/pharmacy-picker.spec.ts starts from an empty browser instead.
+    storageState: { cookies: [], origins: [{ origin: `http://localhost:${port}`, localStorage: [{ name: "salamat_pharmacy_prompt", value: "1" }] }] },
+  },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } }],
   webServer: {
     command: "node scripts/e2e-server.mjs",
