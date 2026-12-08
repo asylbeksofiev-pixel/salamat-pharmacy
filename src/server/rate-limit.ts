@@ -42,3 +42,16 @@ export async function cleanupRateLimits(olderThanHours = 24) {
     where: { windowStart: { lt: new Date(Date.now() - olderThanHours * 3600_000) } },
   });
 }
+
+/** Current count of a fixed-window bucket without adding to it (0 when the window has passed). */
+export async function rateLimitCount(key: string, windowSeconds: number): Promise<number> {
+  const windowStart = new Date(Math.floor(Date.now() / (windowSeconds * 1000)) * windowSeconds * 1000);
+  const row = await prisma.rateLimitBucket.findUnique({ where: { key } });
+  return row && row.windowStart >= windowStart ? row.count : 0;
+}
+
+/** Seconds until the current fixed window of this length ends. */
+export function secondsToWindowEnd(windowSeconds: number): number {
+  const ms = windowSeconds * 1000;
+  return Math.max(1, Math.ceil((ms - (Date.now() % ms)) / 1000));
+}

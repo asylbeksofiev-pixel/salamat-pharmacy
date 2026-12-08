@@ -5,6 +5,7 @@ import { prisma } from "../db";
 import { getSettings } from "../settings";
 import { rateLimit } from "../rate-limit";
 import { buildQuote, type Quote } from "./quote";
+import { createPickupCode } from "./pickup";
 import { normalizeKzPhone } from "@/lib/phone";
 import { orderRequestSchema } from "@/lib/order-schema";
 
@@ -103,8 +104,10 @@ export async function createOrder(raw: unknown, clientHash: string): Promise<Cre
             },
             events: { create: { toStatus: "NEW", note: "Заявка с сайта" } },
           },
-          select: { id: true, publicId: true },
+          select: { id: true, publicId: true, createdAt: true },
         });
+        // The barcode and 6-digit code the customer shows at pickup: created with the order, or not at all.
+        await createPickupCode(tx, { id: created.id, createdAt: created.createdAt });
         return created;
       });
       return { ok: true, publicId: order.publicId, orderId: order.id, duplicate: false };
@@ -115,7 +118,7 @@ export async function createOrder(raw: unknown, clientHash: string): Promise<Cre
           const again = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { id: true, publicId: true } });
           if (again) return { ok: true, publicId: again.publicId, orderId: again.id, duplicate: true };
         }
-        continue; // publicId collision: try another
+        continue; // publicId or pickup code collision: try again with new ones
       }
       throw e;
     }

@@ -62,6 +62,7 @@ enum RoleCode {
   BRANCH_MANAGER
   OPERATOR
   CONTENT_MANAGER
+  CASHIER
 }
 
 enum ImportStatus {
@@ -385,12 +386,17 @@ model Order {
   notifiedAt       DateTime?
   notifyError      String?
   anonymizedAt     DateTime?
+  /// When the order was handed to the customer (database time) and by whom: set together with status COMPLETED.
+  issuedAt         DateTime?
+  issuedById       String?
+  issuedBy         AdminUser?        @relation("OrderIssuedBy", fields: [issuedById], references: [id], onDelete: SetNull)
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
 
-  items  OrderItem[]
-  events OrderEvent[]
-  notes  OrderNote[]
+  items      OrderItem[]
+  events     OrderEvent[]
+  notes      OrderNote[]
+  pickupCode OrderPickupCode?
 
   @@index([status, createdAt])
   @@index([pharmacyId, status])
@@ -425,9 +431,37 @@ model OrderEvent {
   adminUserId String?
   adminUser   AdminUser?   @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
   note        String?
+  /// How the change was made: "barcode" / "manual_code" (pickup desk, by the customer's code), "order_card" (status
+  /// form in the request card). Null for older events and the request created on the site.
+  via         String?
   createdAt   DateTime     @default(now())
 
   @@index([orderId, createdAt])
+}
+
+/// Pickup code of an order: the barcode (Code 128, 20 digits) and the 6-digit code for manual entry shown to the
+/// customer on their order page. The codes themselves are never stored: they are derived from `seed` with the
+/// server key (APP_SECRET), and lookups go through keyed hashes. Both codes stop working together (revokedAt) when the
+/// order is issued or cancelled. See docs/pickup-barcode.md.
+model OrderPickupCode {
+  orderId         String    @id
+  order           Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  seed            String
+  /// HMAC of the barcode: unique, kept after the code stops working so a repeated scan says "already issued".
+  barcodeHash     String    @unique
+  /// HMAC of the 6-digit code; the same 6 digits may come up again for a later order.
+  shortCodeHash   String
+  /// = shortCodeHash while the code works, null afterwards: 6-digit codes are unique among working codes only.
+  activeShortHash String?   @unique
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  /// issued | cancelled | anonymized | expired
+  revokedReason   String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([shortCodeHash])
+  @@index([expiresAt])
 }
 
 model OrderNote {
@@ -454,13 +488,14 @@ model AdminUser {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  roles       AdminUserRole[]
-  pharmacies  AdminUserPharmacy[]
-  sessions    AdminSession[]
-  auditLogs   AuditLog[]
-  orderEvents OrderEvent[]
-  orderNotes  OrderNote[]
-  importJobs  ImportJob[]
+  roles        AdminUserRole[]
+  pharmacies   AdminUserPharmacy[]
+  sessions     AdminSession[]
+  auditLogs    AuditLog[]
+  orderEvents  OrderEvent[]
+  orderNotes   OrderNote[]
+  importJobs   ImportJob[]
+  issuedOrders Order[]             @relation("OrderIssuedBy")
 }
 
 model Role {
@@ -704,33 +739,33 @@ model CatalogItemCategoryChange {
 /// review_status: auto (rule result) | approved / rejected (a person decided — automatic runs never overwrite these)
 /// | published | rolled_back.
 model CatalogPhotoResult {
-  productId      BigInt    @id @map("product_id")
-  article        String?
-  productName    String    @map("product_name")
-  matchStatus    String    @map("match_status")
-  matchMethod    String    @map("match_method")
-  confidence     Decimal   @db.Decimal(3, 2)
-  sourceName     String?   @map("source_name")
-  sourcePageUrl  String?   @map("source_page_url")
-  sourceImageUrl String?   @map("source_image_url")
-  storedImageUrl String?   @map("stored_image_url")
-  sourceLicense  String?   @map("source_license")
-  rightsStatus   String    @map("rights_status")
-  attribution    String?
-  manufacturer   String?
-  detectedGtin   String?   @map("detected_gtin")
-  width          Int?
-  height         Int?
-  fileSize       Int?      @map("file_size")
-  sha256         String?
-  reviewStatus   String    @default("auto") @map("review_status")
-  reason         String?
-  error          String?
-  runId          String?   @map("run_id")
-  checkedAt      DateTime  @map("checked_at")
-  publishedAt    DateTime? @map("published_at")
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @default(now()) @map("updated_at")
+  productId         BigInt    @id @map("product_id")
+  article           String?
+  productName       String    @map("product_name")
+  matchStatus       String    @map("match_status")
+  matchMethod       String    @map("match_method")
+  confidence        Decimal   @db.Decimal(3, 2)
+  sourceName        String?   @map("source_name")
+  sourcePageUrl     String?   @map("source_page_url")
+  sourceImageUrl    String?   @map("source_image_url")
+  storedImageUrl    String?   @map("stored_image_url")
+  sourceLicense     String?   @map("source_license")
+  rightsStatus      String    @map("rights_status")
+  attribution       String?
+  manufacturer      String?
+  detectedGtin      String?   @map("detected_gtin")
+  width             Int?
+  height            Int?
+  fileSize          Int?      @map("file_size")
+  sha256            String?
+  reviewStatus      String    @default("auto") @map("review_status")
+  reason            String?
+  error             String?
+  runId             String?   @map("run_id")
+  checkedAt         DateTime  @map("checked_at")
+  publishedAt       DateTime? @map("published_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @default(now()) @map("updated_at")
   /// How the published photo is served: "vercel_blob" (a copy in SALAMAT's Blob store, URL in stored_image_url) or
   /// "external_url" (the source's own public URL, nothing copied; stored_image_url stays empty).
   storage           String?

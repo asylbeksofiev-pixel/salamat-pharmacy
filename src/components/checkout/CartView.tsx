@@ -16,6 +16,7 @@ import { ProductImage } from "../catalog/ProductImage";
 import { useQuote, type ChangeNote } from "./useQuote";
 import type { Quote, QuoteLine } from "@/server/orders/quote";
 import { useToast } from "../ui/Toast";
+import { RecentOrders } from "./RecentOrders";
 import { cn } from "../ui/cn";
 
 export function noteText(n: ChangeNote, t: Dictionary, locale: Locale): string {
@@ -93,6 +94,7 @@ export function CartView() {
             </>
           }
         />
+        <RecentOrders title={t.order.recentTitle} href={(id) => href(`/order/success/${id}`)} />
       </div>
     );
   }

@@ -14,6 +14,9 @@ const STAFF = [
   { email: "catalog@salamat.local", name: "Демо Менеджер каталога", roles: ["CATALOG_MANAGER"], pharmacies: [] },
   { email: "branch@salamat.local", name: "Демо Менеджер филиала", roles: ["BRANCH_MANAGER"], pharmacies: ["SAL-01", "SAL-02"] },
   { email: "content@salamat.local", name: "Демо Контент-менеджер", roles: ["CONTENT_MANAGER"], pharmacies: [] },
+  // Pickup desk: one cashier per pharmacy, to try "the order belongs to another pharmacy".
+  { email: "cashier@salamat.local", name: "Демо Кассир SAL-01", roles: ["CASHIER"], pharmacies: ["SAL-01"] },
+  { email: "cashier2@salamat.local", name: "Демо Кассир SAL-02", roles: ["CASHIER"], pharmacies: ["SAL-02"] },
 ];
 
 async function remove() {

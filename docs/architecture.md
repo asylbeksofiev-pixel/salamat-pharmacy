@@ -69,7 +69,9 @@ PostgreSQL, Prisma, миграции в `prisma/migrations`. Основные с
 * **Promotion** + связи с SKU, категориями, аптеками; тип выгоды `DISCOUNT | BONUS | OTHER`.
 * **Order** (публичный номер `S-XXXX-XXXX`, ключ идемпотентности, контакты, согласие с версией политики, хеш IP)
   + **OrderItem** (снимок названия, количества, подтверждённой цены, наличия и рецептурности) + **OrderEvent**
-  (история статусов) + **OrderNote** (служебные заметки).
+  (история статусов; `via` — как выдан заказ) + **OrderNote** (служебные заметки) + **OrderPickupCode** (код получения:
+  `seed` и HMAC-хэши штрихкода и 6-значного кода, срок, отзыв — `docs/pickup-barcode.md`). Выдача: `Order.issuedAt`,
+  `Order.issuedById`.
 * **AdminUser**, **Role**, **AdminUserRole**, **AdminUserPharmacy**, **AdminSession**.
 * **ImportJob**, **ImportRow** (план предпросмотра), **ImportError** (отчёт).
 * **ContentPage**, **FAQItem**, **SiteSetting**, **AuditLog**, **RateLimitBucket**.

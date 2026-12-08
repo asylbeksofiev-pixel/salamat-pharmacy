@@ -131,6 +131,7 @@ export const ROLES = [
   { code: "BRANCH_MANAGER", nameRu: "Менеджер филиала", description: "Цены, остатки и данные назначенных филиалов" },
   { code: "OPERATOR", nameRu: "Оператор", description: "Заявки и нужные для них контактные данные" },
   { code: "CONTENT_MANAGER", nameRu: "Контент-менеджер", description: "Акции и информационные страницы" },
+  { code: "CASHIER", nameRu: "Кассир аптеки", description: "Выдача готовых заказов по коду покупателя в назначенных аптеках" },
 ] as const;
 
 export const PAGES: {

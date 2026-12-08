@@ -10,6 +10,7 @@ import { LowVisionToggle } from "@/components/site/LowVisionToggle";
 
 const NAV: { href: string; label: string; icon: IconName; perm: Permission }[] = [
   { href: "/admin", label: "Обзор", icon: "home", perm: "dashboard.view" },
+  { href: "/admin/pickup", label: "Выдача заказов", icon: "barcode", perm: "orders.issue" },
   { href: "/admin/orders", label: "Заявки", icon: "cart", perm: "orders.read" },
   { href: "/admin/products", label: "Товары", icon: "box", perm: "catalog.read" },
   { href: "/admin/categories", label: "Категории", icon: "grid", perm: "catalog.write" },

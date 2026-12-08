@@ -1170,6 +1170,25 @@ html[data-low-vision="on"] .sal-ph-mark {
   }
 }
 
+/* Pickup desk (admin/pickup): brief feedback after a scan, an error or an issued order. A colour ring that fades out in
+   under half a second — no movement for people who asked for reduced motion, and nothing that delays the next scan. */
+.pickup-flash-ok { box-shadow: 0 0 0 4px rgb(22 163 74 / 0.55); }
+.pickup-flash-error { box-shadow: 0 0 0 4px rgb(220 38 38 / 0.55); }
+.pickup-flash-done { box-shadow: 0 0 0 6px rgb(22 163 74 / 0.7); }
+@media (prefers-reduced-motion: no-preference) {
+  .pickup-flash-ok, .pickup-flash-error, .pickup-flash-done { animation: pickup-ring 0.45s ease-out forwards; }
+  .pickup-flash-error { animation-name: pickup-ring, pickup-nudge; animation-duration: 0.45s, 0.24s; }
+  .pickup-issued { animation: pickup-pop 0.28s ease-out; }
+  .pickup-wait-dot { animation: pickup-pulse 1.4s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pickup-flash-ok, .pickup-flash-error, .pickup-flash-done { animation: pickup-ring 0.6s step-end forwards; }
+}
+@keyframes pickup-ring { to { box-shadow: 0 0 0 0 transparent; } }
+@keyframes pickup-nudge { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@keyframes pickup-pop { from { transform: scale(0.98); opacity: 0.6; } to { transform: none; opacity: 1; } }
+@keyframes pickup-pulse { 50% { opacity: 0.25; } }
+
 /* Pharmacy markers on the interactive map (YandexJsMap.tsx): real buttons, the highlighted one is larger. */
 .sal-pin {
   display: block;
