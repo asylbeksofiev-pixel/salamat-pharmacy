@@ -67,6 +67,9 @@ const statusTone: Record<string, string> = {
   PREVIEW: "bg-info-50 text-info-700",
   APPLYING: "bg-warn-50 text-warn-700",
   FAILED: "bg-accent-50 text-accent-700",
+  IN_PROGRESS: "bg-warn-50 text-warn-700",
+  ANSWERED: "bg-brand-50 text-brand-800",
+  CLOSED: "bg-surface text-ink-soft",
 };
 
 export function StatusPill({ status, label }: { status: string; label?: string }) {

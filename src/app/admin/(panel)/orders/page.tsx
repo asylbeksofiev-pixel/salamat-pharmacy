@@ -78,7 +78,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
             <Td><Link href={`/admin/orders/${o.id}`} className="font-mono font-semibold text-brand-700 hover:underline">{o.publicId}</Link></Td>
             <Td className="whitespace-nowrap">{formatDateTime(o.createdAt)}</Td>
             <Td>{o.pharmacy.addressRu}</Td>
-            <Td>{o._count.items}</Td>
+            <Td>{o._count.items}{o.forOther ? <span className="block text-xs text-info-700">для близкого</span> : null}</Td>
             <Td className="whitespace-nowrap">{o.totalKzt ? formatKzt(o.totalKzt) : "—"}{o.hasUnpricedItems ? <span className="block text-xs text-warn-700">есть позиции без цены</span> : null}</Td>
             <Td className="whitespace-nowrap font-mono text-xs">{showContacts && o.customerPhone.startsWith("+") ? maskPhone(o.customerPhone) : ""}</Td>
             <Td><StatusPill status={o.status} label={ORDER_STATUS_LABELS_RU[o.status]} /></Td>

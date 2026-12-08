@@ -7,6 +7,8 @@ import { env } from "@/server/env";
 import { ORDER_COOKIE_PREFIX } from "@/server/orders/constants";
 import { orderViewToken } from "@/server/orders/access";
 import { logEvent } from "@/server/log";
+import { getSettings } from "@/server/settings";
+import { OWNER_COOKIE, isOwnerKey, newOwnerKey, ownerCookieOptions, ownerKeyHash } from "@/server/orders/owner";
 
 /** A full request (30 lines, comment, address) is about 4 KB; anything far larger is not a form submission. */
 const MAX_BODY_BYTES = 32 * 1024;
@@ -17,7 +19,11 @@ export async function POST(req: Request) {
   const body = await readJsonLimited(req, MAX_BODY_BYTES);
   if (!body.ok) return NextResponse.json({ error: "too_large" }, { status: 413 });
   try {
-    const result = await createOrder(body.value, await currentClientHash());
+    // The browser's order-history key: kept if it has one, created with its first order otherwise.
+    const jar = await cookies();
+    const existingKey = jar.get(OWNER_COOKIE)?.value;
+    const ownerKey = isOwnerKey(existingKey) ? existingKey : newOwnerKey();
+    const result = await createOrder(body.value, await currentClientHash(), { ownerKeyHash: ownerKeyHash(ownerKey) });
     if (!result.ok) {
       const { ok: _ok, ...rest } = result;
       void _ok;
@@ -25,8 +31,9 @@ export async function POST(req: Request) {
     }
     if (!result.duplicate) after(() => notifyOperators(result.orderId));
     // Lets this browser (and only this one) see the request summary on the success page; no contact data is shown there.
-    const jar = await cookies();
     jar.set(`${ORDER_COOKIE_PREFIX}${result.publicId}`, orderViewToken(result.publicId), { path: "/", maxAge: 60 * 60 * 24 * 7, httpOnly: true, sameSite: "lax", secure: env.cookieSecure });
+    // Order history and tracking on this device (src/server/orders/owner.ts); renewed with every order.
+    jar.set(OWNER_COOKIE, ownerKey, ownerCookieOptions((await getSettings()).retention.orderPiiDays));
     return NextResponse.json({ publicId: result.publicId, duplicate: result.duplicate }, { status: result.duplicate ? 200 : 201 });
   } catch (e) {
     // No personal data and no free-form error text in logs: the error class is enough to find the cause.

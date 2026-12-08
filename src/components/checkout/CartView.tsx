@@ -17,6 +17,7 @@ import { useQuote, type ChangeNote } from "./useQuote";
 import type { Quote, QuoteLine } from "@/server/orders/quote";
 import { useToast } from "../ui/Toast";
 import { RecentOrders } from "./RecentOrders";
+import { OrderHelpButton } from "./OrderHelpButton";
 import { cn } from "../ui/cn";
 
 export function noteText(n: ChangeNote, t: Dictionary, locale: Locale): string {
@@ -94,7 +95,8 @@ export function CartView() {
             </>
           }
         />
-        <RecentOrders title={t.order.recentTitle} href={(id) => href(`/order/success/${id}`)} />
+        <RecentOrders title={t.order.recentTitle} href={(id) => href(`/order/${id}`)} allHref={href("/orders")} allLabel={t.myOrders.all} />
+        <OrderHelpButton className="mt-4 max-w-md" />
       </div>
     );
   }
@@ -235,6 +237,7 @@ export function CartView() {
             {quote?.hasBlocking ? <p className="mt-2 text-sm text-accent-600">{t.cart.becameUnavailable}</p> : null}
             <p className="mt-4 text-xs leading-relaxed text-muted">{t.cart.notPaymentNote}</p>
           </div>
+          <OrderHelpButton />
         </aside>
       </div>
     </div>

@@ -264,6 +264,7 @@ export function MobileMenu({ categories }: { categories: MenuCategory[] }) {
     { href: "/pharmacies", label: t.common.pharmacies, icon: "store" as const },
     { href: "/promotions", label: t.common.promotions, icon: "tag" as const },
     { href: "/favorites", label: t.common.favorites, icon: "heart" as const },
+    { href: "/orders", label: t.myOrders.title, icon: "history" as const },
     { href: "/about", label: t.common.about, icon: "info" as const },
     { href: "/help", label: t.common.help, icon: "question" as const },
     { href: "/contacts", label: t.common.contacts, icon: "phone" as const },

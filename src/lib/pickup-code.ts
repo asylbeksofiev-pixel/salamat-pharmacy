@@ -79,6 +79,9 @@ export interface PickupOrderView {
   /** Only for staff allowed to see contacts in this pharmacy; null otherwise or after anonymisation. */
   customer: { name: string; phone: string } | null;
   customerHidden: "no_permission" | "anonymized" | null;
+  /** Ordered for a loved one: someone else picks it up. Name and phone only with orders.contacts. */
+  forOther: boolean;
+  recipient: { name: string; phone: string } | null;
   issuedAt: string | null;
   issuedBy: string | null;
   codeExpiresAt: string | null;

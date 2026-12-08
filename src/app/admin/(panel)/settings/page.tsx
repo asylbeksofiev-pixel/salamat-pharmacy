@@ -30,6 +30,18 @@ export default async function SettingsPage() {
             <CheckField label="Номер подтверждён SALAMAT" name="helplineVerified" defaultChecked={s.helpline.verified} />
           </div>
         </Card>
+        <Card title="Помощь с заказом (кнопка на сайте)">
+          <p className="mb-3 text-sm text-ink-soft">
+            Номер для кнопки «Помочь с заказом» в корзине, при оформлении и на странице заказа. Пока поле пустое, покупатели видят
+            «Номер скоро появится» — кнопка звонка не показывается.
+          </p>
+          <div className="grid gap-4 md:grid-cols-4">
+            <Field label="Телефон линии помощи" name="orderHelpPhone" defaultValue={s.orderHelp.phone ? formatPhone(s.orderHelp.phone) : ""} placeholder="+7 7XX XXX XX XX" hint="Пусто — «Номер скоро появится»" />
+            <Field label="Часы работы (RU)" name="orderHelpHoursRu" defaultValue={s.orderHelp.hoursRu} placeholder="ежедневно 09:00–21:00" />
+            <Field label="Часы работы (KZ)" name="orderHelpHoursKk" defaultValue={s.orderHelp.hoursKk} />
+            <Field label="Часы работы (EN)" name="orderHelpHoursEn" defaultValue={s.orderHelp.hoursEn} />
+          </div>
+        </Card>
         <Card title="Компания">
           <div className="grid gap-4 md:grid-cols-3">
             <Field label="Юридическое название" name="legalName" defaultValue={s.company.legalName} />

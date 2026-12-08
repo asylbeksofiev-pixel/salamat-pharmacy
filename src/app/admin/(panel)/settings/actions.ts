@@ -11,6 +11,10 @@ export const saveSettings = guarded("settings.manage", async (user, _prev: unkno
   const current = await getSettings();
   const phone = normalizeKzPhone(str(fd, "helplinePhone"));
   if (!phone) return fail("Справочный телефон: формат +7 7XX XXX XX XX");
+  // Order help line: empty = not provided yet ("the number will be available soon" on the site).
+  const orderHelpTyped = str(fd, "orderHelpPhone");
+  const orderHelpPhone = orderHelpTyped ? normalizeKzPhone(orderHelpTyped) : null;
+  if (orderHelpTyped && !orderHelpPhone) return fail("Телефон помощи с заказом: формат +7 7XX XXX XX XX или пусто");
   const bin = str(fd, "bin").replace(/\s/g, "");
   if (!/^\d{12}$/.test(bin)) return fail("БИН должен содержать 12 цифр");
   const priceStale = optInt(fd, "priceStaleHours") ?? 72;
@@ -34,6 +38,13 @@ export const saveSettings = guarded("settings.manage", async (user, _prev: unkno
   await saveSetting("helpline", { phone, verified: bool(fd, "helplineVerified"), hoursRu: optStr(fd, "helplineHoursRu") ?? undefined, hoursKk: optStr(fd, "helplineHoursKk") ?? undefined });
   await saveSetting("company", { legalName: str(fd, "legalName") || current.company.legalName, bin, foundedYear: optInt(fd, "foundedYear") ?? current.company.foundedYear, legalAddress: str(fd, "legalAddress"), email: email ?? undefined, licenseInfo: optStr(fd, "licenseInfo") ?? undefined, verified: bool(fd, "companyVerified") });
   await saveSetting("offerPolicy", offerPolicy);
+  const orderHelp = {
+    phone: orderHelpPhone,
+    hoursRu: optStr(fd, "orderHelpHoursRu")?.slice(0, 80) ?? undefined,
+    hoursKk: optStr(fd, "orderHelpHoursKk")?.slice(0, 80) ?? undefined,
+    hoursEn: optStr(fd, "orderHelpHoursEn")?.slice(0, 80) ?? undefined,
+  };
+  await saveSetting("orderHelp", orderHelp);
   await saveSetting("checkout", {
     deliveryEnabled,
     deliveryTermsRu,
@@ -44,7 +55,7 @@ export const saveSettings = guarded("settings.manage", async (user, _prev: unkno
   });
   const retention = { orderPiiDays: Math.max(30, Math.min(3650, optInt(fd, "orderPiiDays") ?? 180)), activeOrderDays: activeDays };
   await saveSetting("retention", retention);
-  await audit(user.id, "settings.update", "SiteSetting", null, "Изменены настройки сайта", { offerPolicy, deliveryEnabled, retention });
+  await audit(user.id, "settings.update", "SiteSetting", null, "Изменены настройки сайта", { offerPolicy, deliveryEnabled, retention, orderHelpPhone: orderHelpPhone ? "задан" : "не задан" });
   revalidatePath("/admin/settings");
   return done("Настройки сохранены");
 });

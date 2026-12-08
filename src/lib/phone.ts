@@ -21,3 +21,13 @@ export function maskPhone(e164: string): string {
   if (d.length !== 11) return "***";
   return `+${d[0]} ${d.slice(1, 4)} *** ** ${d.slice(9)}`;
 }
+
+/** Light formatting while typing: +7 7XX XXX XX XX (validation happens on the server). */
+export function formatPhoneInput(v: string): string {
+  let d = v.replace(/\D/g, "");
+  if (d.startsWith("8")) d = `7${d.slice(1)}`;
+  if (!d.startsWith("7") && d.length) d = `7${d}`;
+  d = d.slice(0, 11);
+  const parts = [d.slice(0, 1), d.slice(1, 4), d.slice(4, 7), d.slice(7, 9), d.slice(9, 11)].filter(Boolean);
+  return parts.length ? `+${parts.join(" ")}` : "";
+}

@@ -1,7 +1,7 @@
 "use client";
 // The last orders placed in this browser, so the customer can reopen the order page (and its pickup code) at the
-// pharmacy without keeping the tab open. Only order numbers are kept; the page itself still requires the signed
-// cookie set when the order was placed, so the list is useless on another device.
+// pharmacy without keeping the tab open. Only order numbers are kept; the page itself still requires the browser's
+// signed cookies (src/server/orders/owner.ts), so the list is useless on another device. The full history: /orders.
 import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
 import { createStore } from "@/lib/client/stores";
@@ -24,6 +24,11 @@ const recent = createStore<RecentOrder[]>(
   [],
 );
 
+/** "Forget my orders on this device" also clears this list. */
+export function forgetRecentOrders() {
+  recent.write([]);
+}
+
 export function RememberOrder({ publicId }: { publicId: string }) {
   useEffect(() => {
     const now = Date.now();
@@ -35,12 +40,19 @@ export function RememberOrder({ publicId }: { publicId: string }) {
 
 const empty: RecentOrder[] = [];
 
-export function RecentOrders({ title, href }: { title: string; href: (publicId: string) => string }) {
+export function RecentOrders({ title, href, allHref, allLabel }: { title: string; href: (publicId: string) => string; allHref?: string; allLabel?: string }) {
   const list = useSyncExternalStore(recent.subscribe, recent.read, () => empty);
   if (!list.length) return null;
   return (
     <section aria-label={title} className="mt-8 rounded-[var(--radius-lg)] border border-line bg-white p-4">
-      <h2 className="font-semibold">{title}</h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-semibold">{title}</h2>
+        {allHref && allLabel ? (
+          <Link href={allHref} className="text-sm font-semibold text-brand-700 hover:underline">
+            {allLabel}
+          </Link>
+        ) : null}
+      </div>
       <ul className="mt-2 flex flex-wrap gap-2">
         {list.map((o) => (
           <li key={o.publicId}>

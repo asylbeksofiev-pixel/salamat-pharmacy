@@ -35,12 +35,25 @@ export interface RetentionSetting {
   activeOrderDays: number | null;
 }
 
+/**
+ * "Help with the order" button (cart, checkout, order pages). The phone of the order help line is added here by SALAMAT
+ * in the admin panel (Настройки → «Помощь с заказом»). Until then (null) the site says "the number will be available
+ * soon" and shows no call button: no number is invented.
+ */
+export interface OrderHelpSetting {
+  phone: string | null; // E.164
+  hoursRu?: string;
+  hoursKk?: string;
+  hoursEn?: string;
+}
+
 export interface Settings {
   helpline: HelplineSetting;
   company: CompanySetting;
   offerPolicy: OfferPolicy;
   checkout: CheckoutSetting;
   retention: RetentionSetting;
+  orderHelp: OrderHelpSetting;
 }
 
 /** Defaults are the values found on salamatfarmacia.kz (14.11.2026); all marked unverified. */
@@ -63,5 +76,6 @@ export const DEFAULT_SETTINGS: Settings = {
     consentVersion: "privacy-draft-2026-11-14",
   },
   retention: { orderPiiDays: 180, activeOrderDays: null },
+  orderHelp: { phone: null },
 };
 

@@ -45,6 +45,14 @@ enum FulfillmentMethod {
   DELIVERY
 }
 
+/// Customer's question about a product, left on the product page ("Ask a pharmacist"). Answered by phone by staff.
+enum QuestionStatus {
+  NEW
+  IN_PROGRESS
+  ANSWERED
+  CLOSED
+}
+
 enum PromotionType {
   DISCOUNT
   BONUS
@@ -210,6 +218,7 @@ model ProductVariant {
   inventories       Inventory[]
   orderItems        OrderItem[]
   promotionVariants PromotionVariant[]
+  questions         PharmacistQuestion[]
 
   @@unique([sourceId, externalId])
   @@index([productId])
@@ -376,6 +385,14 @@ model Order {
   pharmacy         Pharmacy          @relation(fields: [pharmacyId], references: [id], onDelete: Restrict)
   fulfillment      FulfillmentMethod @default(PICKUP)
   deliveryAddress  String?
+  /// "For a loved one": somebody else picks the order up. Recipient contacts are personal data like the customer's
+  /// (shown only with orders.contacts, removed by anonymisation, never in e-mails, logs or the audit log).
+  forOther         Boolean           @default(false)
+  recipientName    String?
+  recipientPhone   String?
+  /// HMAC of the random key kept in this browser's httpOnly cookie (src/server/orders/owner.ts): the customer's order
+  /// history lists only orders with the same key. Cleared on anonymisation and when the customer "forgets" the device.
+  ownerKeyHash     String?
   status           OrderStatus       @default(NEW)
   locale           String            @default("ru")
   totalKzt         Int? // sum of lines with a confirmed price at submission time
@@ -401,6 +418,7 @@ model Order {
   @@index([status, createdAt])
   @@index([pharmacyId, status])
   @@index([createdAt])
+  @@index([ownerKeyHash])
 }
 
 model OrderItem {
@@ -409,6 +427,8 @@ model OrderItem {
   order                Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
   variantId            String?
   variant              ProductVariant?    @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  /// Catalogue product (public.pharmacy_products.id) the line was ordered from, so the order can be repeated.
+  catalogItemId        String?
   nameSnapshot         String
   skuSnapshot          String?
   quantity             Int
@@ -476,6 +496,40 @@ model OrderNote {
   @@index([orderId, createdAt])
 }
 
+/// "Ask a pharmacist" from a product page. Staff call the customer back; the site never generates an answer.
+/// Contacts and the question text are personal data: visible with questions.manage, removed by the retention job.
+model PharmacistQuestion {
+  id             String          @id @default(cuid())
+  /// SKU of the product (ProductVariant) or catalogue product id (public.pharmacy_products.id): one of them is set.
+  variantId      String?
+  variant        ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  catalogItemId  String?
+  /// Product name and article as the server found them when the question was saved.
+  productName    String
+  productArticle String?
+  /// composition | usage | characteristics | other
+  topic          String
+  question       String
+  customerName   String?
+  customerPhone  String
+  locale         String          @default("ru")
+  consentAt      DateTime
+  consentVersion String
+  clientIpHash   String?
+  status         QuestionStatus  @default(NEW)
+  handledById    String?
+  handledBy      AdminUser?      @relation(fields: [handledById], references: [id], onDelete: SetNull)
+  handledAt      DateTime?
+  /// Internal note for colleagues (not shown to the customer).
+  staffNote      String?
+  anonymizedAt   DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+}
+
 model AdminUser {
   id               String    @id @default(cuid())
   email            String    @unique
@@ -496,6 +550,7 @@ model AdminUser {
   orderNotes   OrderNote[]
   importJobs   ImportJob[]
   issuedOrders Order[]             @relation("OrderIssuedBy")
+  questions    PharmacistQuestion[]
 }
 
 model Role {

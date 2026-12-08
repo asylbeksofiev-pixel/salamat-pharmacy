@@ -23,7 +23,10 @@ export type CreateOrderResult =
   | { ok: false; status: 409; code: "changed" | "pharmacy_not_accepting" | "blocked_items" | "delivery_disabled"; quote?: Quote }
   | { ok: false; status: 429; code: "rate_limited" };
 
-export async function createOrder(raw: unknown, clientHash: string): Promise<CreateOrderResult> {
+/**
+ * `ownerKeyHash`: HMAC of the browser's order-history key (owner.ts); the order then shows in that browser's history.
+ */
+export async function createOrder(raw: unknown, clientHash: string, opts: { ownerKeyHash?: string | null } = {}): Promise<CreateOrderResult> {
   const parsed = orderRequestSchema.safeParse(raw);
   if (!parsed.success) {
     const errors: Record<string, string> = {};
@@ -36,6 +39,17 @@ export async function createOrder(raw: unknown, clientHash: string): Promise<Cre
   const input = parsed.data;
   const phone = normalizeKzPhone(input.phone);
   if (!phone) return { ok: false, status: 400, errors: { phone: "phoneInvalid" } };
+  // Order for a loved one: the recipient's name and phone are required and checked like the customer's.
+  let recipient: { name: string; phone: string } | null = null;
+  if (input.forOther) {
+    const errors: Record<string, string> = {};
+    const recipientPhone = normalizeKzPhone(input.recipientPhone);
+    if (!input.recipientName) errors.recipientName = "recipientNameRequired";
+    if (!input.recipientPhone) errors.recipientPhone = "recipientPhoneRequired";
+    else if (!recipientPhone) errors.recipientPhone = "recipientPhoneInvalid";
+    if (Object.keys(errors).length) return { ok: false, status: 400, errors };
+    recipient = { name: input.recipientName, phone: recipientPhone! };
+  }
 
   // Idempotency: the same checkout attempt returns the same order.
   const existing = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { id: true, publicId: true } });
@@ -73,6 +87,10 @@ export async function createOrder(raw: unknown, clientHash: string): Promise<Cre
             customerPhone: phone,
             customerComment: input.comment || null,
             deliveryAddress: input.fulfillment === "DELIVERY" ? input.deliveryAddress : null,
+            forOther: !!recipient,
+            recipientName: recipient?.name ?? null,
+            recipientPhone: recipient?.phone ?? null,
+            ownerKeyHash: opts.ownerKeyHash ?? null,
             pharmacyId: quote.pharmacy!.id,
             fulfillment: input.fulfillment,
             locale: input.locale,
@@ -85,6 +103,7 @@ export async function createOrder(raw: unknown, clientHash: string): Promise<Cre
               create: quote.lines.map((l) => ({
                 // Catalogue products are not ProductVariant rows: keep the name and SALAMAT article as the snapshot.
                 variantId: l.kind === "variant" ? l.variantId : null,
+                catalogItemId: l.kind === "catalog" ? l.variantId : null,
                 nameSnapshot: l.fullName,
                 skuSnapshot: l.kind === "variant" ? l.variantSlug : (l.article ?? `#${l.variantId}`),
                 quantity: l.quantity,
