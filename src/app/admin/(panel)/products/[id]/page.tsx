@@ -77,7 +77,7 @@ export default async function ProductEditPage({ params }: PageProps<"/admin/prod
           {product.variants.map((v) => (
             <li key={v.id}>
               <details className="rounded-[var(--radius-md)] border border-line">
-                <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3">
+                <summary className="sal-disclosure flex cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3">
                   <span className="font-semibold">{v.fullName}{!v.isActive ? <span className="ml-2 text-xs text-accent-600">неактивен</span> : null}</span>
                   <span className="text-xs text-muted">
                     {v.source?.isDemo ? "ДЕМО · " : ""}{v.salamatSku ?? "без артикула"} · цен: {v.prices.length} · остатков: {v._count.inventories}
@@ -100,7 +100,7 @@ export default async function ProductEditPage({ params }: PageProps<"/admin/prod
         </ul>
         {write ? (
           <details className="mt-4 rounded-[var(--radius-md)] border border-dashed border-line-strong">
-            <summary className="cursor-pointer px-4 py-3 font-semibold text-brand-700">+ Добавить вариант</summary>
+            <summary className="sal-disclosure cursor-pointer px-4 py-3 font-semibold text-brand-700">+ Добавить вариант</summary>
             <div className="border-t border-line p-4">
               <AdminForm action={saveVariant.bind(null, product.id, null)} submitLabel="Добавить" resetOnSuccess>
                 <VariantFields />

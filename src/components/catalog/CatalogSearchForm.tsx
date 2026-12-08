@@ -51,7 +51,7 @@ function CatalogSearchField({ action, q, keep }: { action: string; q: string; ke
       action={action}
       method="get"
       role="search"
-      className="relative flex w-full max-w-2xl gap-2"
+      className="relative w-full max-w-2xl"
       onSubmit={(e) => {
         e.preventDefault();
         submit(value);
@@ -64,53 +64,56 @@ function CatalogSearchField({ action, q, keep }: { action: string; q: string; ke
         <input key={`${k}-${i}`} type="hidden" name={k} value={v} />
       ))}
       <label htmlFor={id} className="sr-only">{t.items.searchLabel}</label>
-      <div className="relative min-w-0 flex-1">
-        <Icon name="search" size={20} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
-        <input
-          ref={input}
-          id={id}
-          name="q"
-          type="search"
-          value={value}
-          onChange={(e) => {
-            setValue(e.target.value);
-            setOpen(true);
-          }}
-          onFocus={() => {
-            if (keepClosed.current) keepClosed.current = false;
-            else setOpen(true);
-          }}
-          onClick={() => setOpen(true)}
-          onKeyDown={(e) => {
-            if (!showHistory) return;
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              wrap.current?.querySelector<HTMLButtonElement>("[data-history-query]")?.focus();
-            } else if (e.key === "Escape") {
-              e.preventDefault();
-              close();
-            }
-          }}
-          autoComplete="off"
-          maxLength={100}
-          enterKeyHint="search"
-          placeholder={t.items.searchPlaceholder}
-          className="sal-search-input h-12 w-full rounded-[var(--radius-lg)] border border-line-strong bg-white pr-3 pl-11 text-base placeholder:text-muted/85 focus:border-brand-600"
-        />
-        <SearchHistoryPanel
-          id={historyId}
-          open={showHistory}
-          inputRef={input}
-          onPick={(query) => {
-            setValue(query);
-            submit(query);
-          }}
-          onClose={close}
-        />
+      {/* Same shell as the header search (SearchBox): the button sits inside the field with nested corners. */}
+      <div className="sal-search-shell">
+        <div className="relative min-w-0 flex-1">
+          <Icon name="search" size={20} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+          <input
+            ref={input}
+            id={id}
+            name="q"
+            type="search"
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setOpen(true);
+            }}
+            onFocus={() => {
+              if (keepClosed.current) keepClosed.current = false;
+              else setOpen(true);
+            }}
+            onClick={() => setOpen(true)}
+            onKeyDown={(e) => {
+              if (!showHistory) return;
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                wrap.current?.querySelector<HTMLButtonElement>("[data-history-query]")?.focus();
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                close();
+              }
+            }}
+            autoComplete="off"
+            maxLength={100}
+            enterKeyHint="search"
+            placeholder={t.items.searchPlaceholder}
+            className="sal-search-input h-11 w-full pr-2 pl-10 text-base placeholder:text-muted/85"
+          />
+        </div>
+        <button type="submit" aria-busy={pending || undefined} className="sal-search-submit h-11 min-w-11 shrink-0 bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700">
+          <SearchSubmitLabel pending={pending}>{t.header.searchSubmit}</SearchSubmitLabel>
+        </button>
       </div>
-      <button type="submit" aria-busy={pending || undefined} className="sal-search-submit h-12 shrink-0 rounded-[var(--radius-lg)] bg-brand-600 px-5 font-semibold text-white hover:bg-brand-700">
-        <SearchSubmitLabel pending={pending}>{t.header.searchSubmit}</SearchSubmitLabel>
-      </button>
+      <SearchHistoryPanel
+        id={historyId}
+        open={showHistory}
+        inputRef={input}
+        onPick={(query) => {
+          setValue(query);
+          submit(query);
+        }}
+        onClose={close}
+      />
     </form>
   );
 }

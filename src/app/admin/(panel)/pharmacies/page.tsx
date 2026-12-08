@@ -18,7 +18,7 @@ export default async function PharmaciesAdmin() {
       <PageHeader title="Филиалы" description="Адреса взяты с salamatfarmacia.kz (14.11.2026) и требуют подтверждения. Часы работы и координаты не публикуются, пока не внесены." />
       <Table head={["Код", "Адрес", "Телефоны", "Часы", "Координаты", "Цен / остатков", "Статус", "Проверено"]}>
         {list.map((p) => (
-          <tr key={p.id} className="hover:bg-surface/60">
+          <tr key={p.id}>
             <Td className="font-mono text-xs">{p.code}</Td>
             <Td>{canAccessPharmacy(user, "pharmacies.write", p.id) || can(user, "pharmacies.read") ? <Link href={`/admin/pharmacies/${p.id}`} className="font-semibold text-brand-700 hover:underline">{p.addressRu}</Link> : p.addressRu}<span className="block text-xs text-muted">{p.city.nameRu}</span></Td>
             <Td className="text-xs whitespace-nowrap">{p.phones.map(formatPhone).join(", ")}</Td>

@@ -104,6 +104,67 @@
   }
 }
 
+/* ---------- Admin panel feedback ----------
+   <body class="sal-admin"> (src/app/admin/layout.tsx). Short (150 ms) transitions for every control that has none of
+   its own, a press for buttons, clear busy and disabled states, hover rows for disclosures, and a soft entrance for
+   menus and results. Layered (components), so a control's own utility classes still win; all movement is switched off
+   by the prefers-reduced-motion rules further down. Roles, rights and order handling are not touched here. */
+@layer components {
+  .sal-admin :where(a, button, summary, [role="button"], input, select, textarea) {
+    transition-property: color, background-color, border-color, outline-color, box-shadow, opacity, scale, translate;
+    transition-duration: 150ms;
+    transition-timing-function: var(--ease-out-soft);
+  }
+  .sal-admin :where(button, summary, [role="button"], select, label:has(> input[type="checkbox"], > input[type="radio"])) {
+    cursor: pointer;
+  }
+  .sal-admin :where(button, input, select, textarea):disabled {
+    cursor: not-allowed;
+  }
+  .sal-admin :where([aria-busy="true"]) {
+    cursor: progress;
+  }
+  /* A form being saved: its fields fade a little until the answer comes, so it is clear that something is happening. */
+  .sal-admin-form[data-pending] :where(input:not([type="hidden"]), select, textarea) {
+    opacity: 0.6;
+  }
+  /* Disclosures (<details> rows: categories, staff, FAQ, variants, phone lookup). */
+  .sal-disclosure {
+    border-radius: calc(var(--radius-md) - 1px);
+  }
+  .sal-disclosure:hover {
+    background-color: var(--color-surface);
+  }
+  details[open] > .sal-disclosure {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    background-color: color-mix(in srgb, var(--color-surface) 60%, transparent);
+  }
+  .sal-disclosure:focus-visible {
+    outline-offset: -3px;
+  }
+}
+.sal-admin-menu[open] > nav,
+.sal-admin-status {
+  animation: 180ms var(--ease-out-soft) both sal-drop-in;
+  transform-origin: top left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sal-admin button:not(:disabled):active {
+    scale: 0.97;
+  }
+}
+
+/* Information cards without an action (About page): the ordinary arrow over the whole card, text inside it is still
+   selectable and copyable. Links and buttons inside keep their pointer. Cards that do something are links or buttons
+   themselves and get cursor: pointer from those. */
+.sal-static-card {
+  cursor: default;
+}
+.sal-static-card :is(a[href], button:not(:disabled), summary, [role="button"]) {
+  cursor: pointer;
+}
+
 /* ---------- Smooth motion ---------- */
 
 html[data-scroll-behavior="smooth"] {
@@ -283,6 +344,50 @@ dialog.sal-drawer-bottom[data-closing] {
 }
 .sal-search-submit {
   transition: background-color 180ms var(--ease-out-soft), scale 180ms var(--ease-out-soft);
+}
+
+/* Search shell (header search, catalogue and home search): one bordered box holds the field and the «Найти» button.
+   Nested corners: the button's radius is the shell's radius minus the distance between their outer edges
+   (border + padding), so both curves run parallel: 14 − (1 + 3) = 10 px. The same 4 px gap on all four sides;
+   the button stays 44 px high (tap target), so the shell is 52 px. The field inside has no border of its own: the
+   focus ring is drawn on the shell, around the button too, so it never cuts through it. */
+.sal-search-shell {
+  --search-radius: var(--radius-lg);
+  --search-border: 1px;
+  --search-pad: 3px;
+  display: flex;
+  align-items: center;
+  gap: var(--search-pad);
+  padding: var(--search-pad);
+  border: var(--search-border) solid var(--color-line-strong);
+  border-radius: var(--search-radius);
+  background: #fff;
+  transition: border-color 180ms var(--ease-out-soft), box-shadow 180ms var(--ease-out-soft);
+}
+.sal-search-shell .sal-search-input {
+  display: block;
+  border: 0;
+  border-radius: calc(var(--search-radius) - var(--search-border) - var(--search-pad));
+  background: transparent;
+  text-overflow: ellipsis;
+}
+.sal-search-shell .sal-search-input:focus {
+  outline: none;
+  box-shadow: none;
+}
+.sal-search-shell .sal-search-submit {
+  border-radius: calc(var(--search-radius) - var(--search-border) - var(--search-pad));
+}
+.sal-search-shell:has(.sal-search-input:focus) {
+  border-color: var(--color-brand-600);
+  outline: 1px solid var(--color-brand-600);
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-brand-600) 14%, transparent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .sal-search-shell:hover:not(:has(.sal-search-input:focus)) {
+    border-color: color-mix(in srgb, var(--color-brand-600) 45%, var(--color-line-strong));
+  }
 }
 .sal-search-label[data-pending] {
   animation: 120ms ease-out 120ms both sal-fade-out;
@@ -1054,6 +1159,23 @@ html[data-low-vision="on"] :is(select, textarea, input):focus {
   outline-offset: 2px;
   box-shadow: 0 0 0 2px #fff;
 }
+/* Search shell: the clear 2 px border and the focus ring belong to the shell; the field inside stays borderless.
+   The button's radius follows the wider edge gap (14 − (2 + 3) = 9 px). */
+html[data-low-vision="on"] .sal-search-shell {
+  --search-border: 2px;
+}
+html[data-low-vision="on"] .sal-search-shell .sal-search-input,
+html[data-low-vision="on"] .sal-search-shell .sal-search-input:focus {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+html[data-low-vision="on"] .sal-search-shell:has(.sal-search-input:focus) {
+  border-color: var(--color-line-strong);
+  outline: 4px solid #0b160f;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff;
+}
 /* Labels that are cut off with "…" in the normal view wrap here (selects are native controls and stay as they are). */
 html[data-low-vision="on"] .truncate:not(select) {
   overflow: visible;
@@ -1078,18 +1200,11 @@ html[data-low-vision="on"] .sal-ph-mark {
 }
 /* Phones: the search button goes under the field, so the placeholder and the typed query have the full width. */
 @media (max-width: 39.99rem) {
-  html[data-low-vision="on"] .sal-search-row {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
+  html[data-low-vision="on"] .sal-search-shell {
+    flex-wrap: wrap;
   }
-  html[data-low-vision="on"] .sal-search-row .sal-search-input {
-    padding-right: 0.75rem;
-  }
-  html[data-low-vision="on"] .sal-search-row .sal-search-submit {
-    position: static;
-    --tw-translate-y: 0px;
-    width: 100%;
+  html[data-low-vision="on"] .sal-search-shell .sal-search-submit {
+    flex: 1 1 100%;
   }
   html[data-low-vision="on"] .sal-toolbar > * {
     flex: 1 1 100%;

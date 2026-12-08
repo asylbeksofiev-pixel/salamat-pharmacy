@@ -8,7 +8,8 @@ import { formatDateTime, formatKzt } from "@/lib/format";
 import { maskPhone } from "@/lib/phone";
 import { PhoneLookup } from "./PhoneLookup";
 import { pendingNotificationWhere } from "@/server/orders/notify";
-import { AdminPagination, PageHeader, StatusPill, Table, Td, inputCls } from "@/components/admin/ui";
+import { AdminPagination, PageHeader, StatusPill, Table, Td, inputCls, filterChipCls } from "@/components/admin/ui";
+import { PendingSubmit } from "@/components/admin/PendingSubmit";
 
 export const metadata = { title: "Заявки" };
 const PAGE = 30;
@@ -50,9 +51,9 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
       <PageHeader title="Заявки" description="Заявка становится заказом только после подтверждения оператором." />
       {lostNotices ? <p className="mb-3 text-sm text-warn-700">Показаны новые заявки, о которых не ушло e-mail-уведомление. <Link href="/admin/orders" className="underline">Показать все</Link></p> : null}
       <div className="mb-4 flex flex-wrap gap-2">
-        <Link href="/admin/orders" className={`rounded-full px-3 py-1.5 text-sm font-medium ${!status ? "bg-brand-600 text-white" : "bg-white border border-line"}`}>Все</Link>
+        <Link href="/admin/orders" aria-current={!status ? "page" : undefined} className={filterChipCls(!status)}>Все</Link>
         {ORDER_STATUSES.map((s) => (
-          <Link key={s} href={`/admin/orders?status=${s}`} className={`rounded-full px-3 py-1.5 text-sm font-medium ${status === s ? "bg-brand-600 text-white" : "bg-white border border-line"}`}>
+          <Link key={s} href={`/admin/orders?status=${s}`} aria-current={status === s ? "page" : undefined} className={filterChipCls(status === s)}>
             {ORDER_STATUS_LABELS_RU[s]} <span className="opacity-70">{counts.find((c) => c.status === s)?._count ?? 0}</span>
           </Link>
         ))}
@@ -69,12 +70,12 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
           <input name="q" defaultValue={q} className={inputCls} placeholder="S-XXXX" />
         </label>
         {lostNotices ? <input type="hidden" name="notify" value="failed" /> : null}
-        <button className="h-10 rounded-[var(--radius-md)] bg-brand-600 px-4 text-sm font-semibold text-white">Показать</button>
+        <PendingSubmit>Показать</PendingSubmit>
       </form>
       {showContacts ? <PhoneLookup /> : null}
       <Table head={["Номер", "Создана", "Аптека", "Позиций", "Сумма", showContacts ? "Телефон" : "", "Статус", "Уведомление"]} empty={orders.length ? undefined : "Заявок нет"}>
         {orders.map((o) => (
-          <tr key={o.id} className="hover:bg-surface/60">
+          <tr key={o.id}>
             <Td><Link href={`/admin/orders/${o.id}`} className="font-mono font-semibold text-brand-700 hover:underline">{o.publicId}</Link></Td>
             <Td className="whitespace-nowrap">{formatDateTime(o.createdAt)}</Td>
             <Td>{o.pharmacy.addressRu}</Td>

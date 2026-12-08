@@ -20,15 +20,31 @@ export const metadata = { title: "Обзор" };
 function Stat({ label, value, href, icon, tone = "neutral" }: { label: string; value: number | string; href?: string; icon: IconName; tone?: "neutral" | "warn" | "danger" | "ok" }) {
   const toneCls = { neutral: "text-brand-700 bg-brand-50", warn: "text-warn-700 bg-warn-50", danger: "text-accent-700 bg-accent-50", ok: "text-brand-700 bg-brand-50" }[tone];
   const body = (
-    <div className="flex h-full items-center gap-4 rounded-[var(--radius-lg)] border border-line bg-white p-5 transition-shadow hover:shadow-[var(--shadow-card)]">
+    <div
+      className={
+        href
+          ? "flex h-full items-center gap-4 rounded-[var(--radius-lg)] border border-line bg-white p-5 transition-[border-color,box-shadow,translate] duration-200 ease-[var(--ease-out-soft)] group-hover:border-brand-200 group-hover:shadow-[var(--shadow-card)] motion-safe:group-hover:-translate-y-0.5 motion-safe:group-active:translate-y-0"
+          : "flex h-full items-center gap-4 rounded-[var(--radius-lg)] border border-line bg-white p-5"
+      }
+    >
       <span className={`grid size-12 shrink-0 place-items-center rounded-full ${toneCls}`}><Icon name={icon} /></span>
-      <span>
+      <span className="min-w-0 flex-1">
         <span className="block text-2xl font-bold">{value}</span>
         <span className="block text-sm text-muted">{label}</span>
       </span>
+      {href ? (
+        <Icon name="chevronRight" size={18} className="shrink-0 text-muted transition-[color,translate] duration-200 group-hover:text-brand-700 motion-safe:group-hover:translate-x-0.5" />
+      ) : null}
     </div>
   );
-  return href ? <Link href={href}>{body}</Link> : body;
+  // A card with a link is one big link: the whole surface reacts (pointer, hover, press, keyboard focus).
+  return href ? (
+    <Link href={href} className="group block rounded-[var(--radius-lg)] focus-visible:outline-offset-2">
+      {body}
+    </Link>
+  ) : (
+    body
+  );
 }
 
 export default async function Dashboard({ searchParams }: PageProps<"/admin">) {

@@ -9,6 +9,7 @@ import { AdminPagination, PageHeader, inputCls } from "@/components/admin/ui";
 import { Notice } from "@/components/ui/Feedback";
 import { saveOffer } from "./actions";
 import { hoursAgo } from "@/server/time";
+import { PendingSubmit } from "@/components/admin/PendingSubmit";
 
 export const metadata = { title: "Цены и остатки" };
 const PAGE = 40;
@@ -59,7 +60,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/admin/
         </label>
         <label className="flex flex-col gap-1 text-sm">Товар<input name="q" defaultValue={q} placeholder="Название, артикул, штрихкод" className={`${inputCls} min-w-60`} /></label>
         <label className="flex h-10 items-center gap-2 text-sm"><input type="checkbox" name="stale" value="1" defaultChecked={stale} className="size-4 accent-brand-600" /> только устаревшие остатки</label>
-        <button className="h-10 rounded-[var(--radius-md)] bg-brand-600 px-4 text-sm font-semibold text-white">Показать</button>
+        <PendingSubmit>Показать</PendingSubmit>
       </form>
       {!canWrite ? <Notice tone="info">Режим просмотра: изменять цены и остатки этой аптеки может её менеджер или Super Admin.</Notice> : null}
       <div className="overflow-x-auto rounded-[var(--radius-lg)] border border-line bg-white">

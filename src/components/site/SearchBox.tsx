@@ -188,75 +188,72 @@ export function SearchBox({
       <label htmlFor={`${idPrefix}-${uid}`} className="sr-only">
         {t.header.searchLabel}
       </label>
-      <div className="sal-search-row relative">
-        <div className="sal-search-field relative">
-        <Icon name="search" size={20} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
-        <input
-          id={`${idPrefix}-${uid}`}
-          name="q"
-          type="search"
-          role="combobox"
-          aria-expanded={showList}
-          aria-controls={listId}
-          aria-autocomplete="list"
-          aria-activedescendant={showList && active >= 0 && active < total ? `${listId}-${active}` : undefined}
-          autoComplete="off"
-          enterKeyHint="search"
-          maxLength={100}
-          ref={input}
-          autoFocus={autoFocus}
-          value={value}
-          placeholder={t.header.searchPlaceholder}
-          onChange={(e) => {
-            setValue(e.target.value);
-            setActive(-1);
-            setOpen(true);
-          }}
-          onFocus={() => {
-            if (keepClosed.current) keepClosed.current = false;
-            else setOpen(true);
-          }}
-          onClick={() => setOpen(true)}
-          onKeyDown={(e) => {
-            if (showHistory && e.key === "ArrowDown") {
-              e.preventDefault();
-              wrap.current?.querySelector<HTMLButtonElement>("[data-history-query]")?.focus();
-              return;
-            }
-            if (showHistory && e.key === "Escape") {
-              e.preventDefault();
-              closeHistory();
-              return;
-            }
-            if (q.length < 2) return;
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setOpen(true);
-              setActive((a) => (a + 1) % total);
-            } else if (e.key === "ArrowUp") {
-              e.preventDefault();
-              setOpen(true);
-              setActive((a) => (a <= 0 ? total - 1 : a - 1));
-            } else if (e.key === "Escape" && showList) {
-              e.preventDefault();
-              setOpen(false);
+      {/* One rounded shell holds the field and the button (nested corners: see .sal-search-shell in globals.css). */}
+      <div className="sal-search-shell">
+        <div className="relative min-w-0 flex-1">
+          <Icon name="search" size={20} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+          <input
+            id={`${idPrefix}-${uid}`}
+            name="q"
+            type="search"
+            role="combobox"
+            aria-expanded={showList}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={showList && active >= 0 && active < total ? `${listId}-${active}` : undefined}
+            autoComplete="off"
+            enterKeyHint="search"
+            maxLength={100}
+            ref={input}
+            autoFocus={autoFocus}
+            value={value}
+            placeholder={t.header.searchPlaceholder}
+            onChange={(e) => {
+              setValue(e.target.value);
               setActive(-1);
-            }
-          }}
-          className={cn(
-            "w-full rounded-[var(--radius-lg)] border border-line-strong bg-white pr-28 pl-11 text-ink placeholder:text-muted/85",
-            "sal-search-input focus:border-brand-600",
-            size === "lg" ? "h-14 text-[1.05rem]" : "h-12 text-base",
-          )}
-        />
+              setOpen(true);
+            }}
+            onFocus={() => {
+              if (keepClosed.current) keepClosed.current = false;
+              else setOpen(true);
+            }}
+            onClick={() => setOpen(true)}
+            onKeyDown={(e) => {
+              if (showHistory && e.key === "ArrowDown") {
+                e.preventDefault();
+                wrap.current?.querySelector<HTMLButtonElement>("[data-history-query]")?.focus();
+                return;
+              }
+              if (showHistory && e.key === "Escape") {
+                e.preventDefault();
+                closeHistory();
+                return;
+              }
+              if (q.length < 2) return;
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setOpen(true);
+                setActive((a) => (a + 1) % total);
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setOpen(true);
+                setActive((a) => (a <= 0 ? total - 1 : a - 1));
+              } else if (e.key === "Escape" && showList) {
+                e.preventDefault();
+                setOpen(false);
+                setActive(-1);
+              }
+            }}
+            className={cn(
+              "sal-search-input w-full pr-2 pl-10 text-ink placeholder:text-muted/85",
+              size === "lg" ? "h-12 text-[1.05rem]" : "h-11 text-base",
+            )}
+          />
         </div>
         <button
           type="submit"
           aria-busy={pending || undefined}
-          className={cn(
-            "sal-search-submit absolute top-1/2 right-1.5 -translate-y-1/2 rounded-[var(--radius-md)] bg-brand-600 px-4 font-semibold text-white hover:bg-brand-700",
-            size === "lg" ? "h-11" : "h-11 min-w-11 text-sm",
-          )}
+          className={cn("sal-search-submit shrink-0 bg-brand-600 px-4 font-semibold text-white hover:bg-brand-700", size === "lg" ? "h-12" : "h-11 min-w-11 text-sm")}
         >
           <SearchSubmitLabel pending={pending}>{t.header.searchSubmit}</SearchSubmitLabel>
         </button>

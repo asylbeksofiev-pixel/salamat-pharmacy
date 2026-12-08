@@ -35,7 +35,8 @@ export function Table({ head, children, empty }: { head: ReactNode[]; children: 
         <thead className="bg-surface text-left text-xs font-semibold tracking-wide text-muted uppercase">
           <tr>{head.map((h, i) => <th key={i} scope="col" className="px-3 py-2.5 whitespace-nowrap">{h}</th>)}</tr>
         </thead>
-        <tbody className="divide-y divide-line">{children}</tbody>
+        {/* Rows light up under the pointer, and while a link inside one has keyboard focus. */}
+        <tbody className="divide-y divide-line [&>tr]:transition-colors [&>tr]:duration-150 [&>tr:has(a:focus-visible)]:bg-brand-50/60 [&>tr:hover]:bg-brand-50/50">{children}</tbody>
       </table>
       {empty ? <p className="p-6 text-center text-sm text-muted">{empty}</p> : null}
     </div>
@@ -48,7 +49,7 @@ export function Td({ children, className }: { children?: ReactNode; className?: 
 
 export function AdminLink({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
   return (
-    <Link href={href} className={cn("font-medium text-brand-700 hover:underline", className)}>
+    <Link href={href} className={cn("rounded-[var(--radius-sm)] font-medium text-brand-700 underline-offset-2 hover:underline", className)}>
       {children}
     </Link>
   );
@@ -77,7 +78,7 @@ export function StatusPill({ status, label }: { status: string; label?: string }
 }
 
 export const inputCls =
-  "h-10 w-full rounded-[var(--radius-md)] border border-line-strong bg-white px-3 text-sm focus:border-brand-600 focus:outline-3 focus:outline-brand-600/25";
+  "h-10 w-full rounded-[var(--radius-md)] border border-line-strong bg-white px-3 text-sm transition-[border-color,outline-color] duration-150 hover:border-brand-300 focus:border-brand-600 focus:outline-3 focus:outline-brand-600/25";
 
 export function Field({ label, name, defaultValue, type = "text", required, hint, placeholder, className, step, min, max }: { label: string; name: string; defaultValue?: string | number | null; type?: string; required?: boolean; hint?: string; placeholder?: string; className?: string; step?: string; min?: number; max?: number }) {
   const id = `f-${name}`;
@@ -101,7 +102,7 @@ export function TextArea({ label, name, defaultValue, rows = 4, hint, className,
         {label}
         {required ? <span className="text-accent-600"> *</span> : null}
       </label>
-      <textarea id={id} name={name} defaultValue={defaultValue ?? ""} rows={rows} required={required} className="w-full rounded-[var(--radius-md)] border border-line-strong bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-3 focus:outline-brand-600/25" />
+      <textarea id={id} name={name} defaultValue={defaultValue ?? ""} rows={rows} required={required} className="w-full rounded-[var(--radius-md)] border border-line-strong bg-white px-3 py-2 text-sm transition-[border-color,outline-color] duration-150 hover:border-brand-300 focus:border-brand-600 focus:outline-3 focus:outline-brand-600/25" />
       {hint ? <p className="text-xs text-muted">{hint}</p> : null}
     </div>
   );
@@ -132,13 +133,23 @@ export function CheckField({ label, name, defaultChecked, hint, value }: { label
   );
 }
 
+const pagerCls = "inline-flex min-h-10 items-center rounded-[var(--radius-md)] border border-line bg-white px-3 py-1.5 transition-colors hover:border-brand-600 hover:text-brand-700 motion-safe:active:scale-[0.98]";
+
+/** Status filter above a list ("Все", "Новые" …): the chosen one is filled, the others light up under the pointer. */
+export function filterChipCls(active: boolean) {
+  return cn(
+    "inline-flex min-h-9 items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors duration-150 motion-safe:active:scale-[0.97]",
+    active ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-white text-ink hover:border-brand-600 hover:bg-brand-50 hover:text-brand-800",
+  );
+}
+
 export function AdminPagination({ page, pageCount, hrefFor }: { page: number; pageCount: number; hrefFor: (p: number) => string }) {
   if (pageCount <= 1) return null;
   return (
     <nav aria-label="Страницы" className="mt-4 flex items-center justify-center gap-3 text-sm">
-      {page > 1 ? <Link className="rounded border border-line px-3 py-1.5 hover:border-brand-600" href={hrefFor(page - 1)}>← Назад</Link> : null}
+      {page > 1 ? <Link className={pagerCls} href={hrefFor(page - 1)}>← Назад</Link> : null}
       <span className="text-muted">Страница {page} из {pageCount}</span>
-      {page < pageCount ? <Link className="rounded border border-line px-3 py-1.5 hover:border-brand-600" href={hrefFor(page + 1)}>Далее →</Link> : null}
+      {page < pageCount ? <Link className={pagerCls} href={hrefFor(page + 1)}>Далее →</Link> : null}
     </nav>
   );
 }

@@ -6,6 +6,7 @@ import { prisma } from "@/server/db";
 import { formatDateTime } from "@/lib/format";
 import { AdminPagination, PageHeader, StatusPill, Table, Td, inputCls } from "@/components/admin/ui";
 import { ButtonLink } from "@/components/ui/Button";
+import { PendingSubmit } from "@/components/admin/PendingSubmit";
 
 export const metadata = { title: "Товары" };
 const PAGE = 40;
@@ -59,11 +60,11 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
           <select name="category" defaultValue={categoryId ?? ""} className={`${inputCls} max-w-64`}><option value="">Все</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.parentId ? "— " : ""}{c.nameRu}</option>)}</select>
         </label>
         <label className="flex h-10 items-center gap-2 text-sm"><input type="checkbox" name="noprice" value="1" defaultChecked={noprice} className="size-4 accent-brand-600" /> без цен</label>
-        <button className="h-10 rounded-[var(--radius-md)] bg-brand-600 px-4 text-sm font-semibold text-white">Найти</button>
+        <PendingSubmit>Найти</PendingSubmit>
       </form>
       <Table head={["Товар", "Бренд", "Категория", "SKU", "Цены", "Источник", "Статус", "Изменён"]} empty={products.length ? undefined : "Товаров нет. Загрузите ассортимент через «Импорт»."}>
         {products.map((p) => (
-          <tr key={p.id} className="hover:bg-surface/60">
+          <tr key={p.id}>
             <Td><Link href={`/admin/products/${p.id}`} className="font-semibold text-brand-700 hover:underline">{p.name}</Link>{p.featuredAt ? <span className="ml-2 rounded bg-brand-50 px-1.5 text-xs text-brand-800">подборка</span> : null}</Td>
             <Td>{p.brand?.name ?? "—"}</Td>
             <Td>{p.category?.nameRu ?? "—"}</Td>

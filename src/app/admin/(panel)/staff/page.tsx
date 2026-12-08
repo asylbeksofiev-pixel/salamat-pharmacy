@@ -37,7 +37,7 @@ export default async function StaffPage() {
           {users.map((u) => (
             <li key={u.id}>
               <details className="rounded-[var(--radius-md)] border border-line">
-                <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3">
+                <summary className="sal-disclosure flex cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3">
                   <span><b>{u.name}</b> <span className="text-sm text-muted">{u.email}</span>{!u.isActive ? <span className="ml-2 text-xs text-accent-600">деактивирован</span> : null}</span>
                   <span className="text-xs text-muted">{u.roles.map((r) => ROLE_LABELS[r.role.code]).join(", ")} · вход: {u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "не входил"}</span>
                 </summary>

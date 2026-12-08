@@ -6,6 +6,7 @@ import { can, ROLE_LABELS, type Permission } from "@/server/auth/permissions";
 import { logoutAction } from "../auth-actions";
 import { Icon, type IconName } from "@/components/icons";
 import { AdminNavLink } from "@/components/admin/AdminNavLink";
+import { AdminMobileMenu } from "@/components/admin/AdminMobileMenu";
 import { LowVisionToggle } from "@/components/site/LowVisionToggle";
 
 const NAV: { href: string; label: string; icon: IconName; perm: Permission }[] = [
@@ -45,7 +46,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     <div className="min-h-screen lg:grid lg:grid-cols-[15.5rem_1fr]">
       <aside style={{ viewTransitionName: "admin-sidebar" }} className="hidden border-r border-line bg-white lg:flex lg:flex-col">
         <div className="sticky top-0 flex max-h-screen flex-col gap-4 overflow-y-auto p-4">
-          <Link href="/admin" className="px-2 pt-1">
+          <Link href="/admin" className="rounded-[var(--radius-md)] px-2 pt-1">
             <Image src="/brand/salamat-logo.png" alt="SALAMAT" width={1450} height={366} className="h-7 w-auto" />
           </Link>
           <nav aria-label="Разделы админ-панели">{nav}</nav>
@@ -53,13 +54,8 @@ export default async function PanelLayout({ children }: { children: React.ReactN
       </aside>
       <div className="min-w-0">
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-white/95 px-4 py-2.5 backdrop-blur sm:px-6">
-          <details className="relative lg:hidden">
-            <summary className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-[var(--radius-md)] border border-line px-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-              <Icon name="menu" size={18} /> Меню
-            </summary>
-            <nav aria-label="Разделы админ-панели" className="absolute top-12 left-0 z-40 w-64 rounded-[var(--radius-lg)] border border-line bg-white p-2 shadow-[var(--shadow-pop)]">{nav}</nav>
-          </details>
-          <Link href="/" className="hidden items-center gap-1 text-sm text-muted hover:text-brand-700 sm:inline-flex" target="_blank">
+          <AdminMobileMenu>{nav}</AdminMobileMenu>
+          <Link href="/" className="hidden items-center gap-1 rounded-[var(--radius-sm)] text-sm text-muted transition-colors hover:text-brand-700 sm:inline-flex" target="_blank">
             <Icon name="external" size={16} /> Открыть сайт
           </Link>
           <div className="ml-auto flex items-center gap-3">
@@ -69,7 +65,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
               <p className="text-xs text-muted">{user.roles.map((r) => ROLE_LABELS[r]).join(", ")}</p>
             </div>
             <form action={logoutAction}>
-              <button type="submit" className="grid size-10 place-items-center rounded-[var(--radius-md)] text-muted hover:bg-surface hover:text-ink" aria-label="Выйти" title="Выйти">
+              <button type="submit" className="grid size-10 place-items-center rounded-[var(--radius-md)] text-muted transition-colors hover:bg-surface hover:text-ink" aria-label="Выйти" title="Выйти">
                 <Icon name="logout" size={20} />
               </button>
             </form>

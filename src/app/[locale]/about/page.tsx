@@ -19,6 +19,8 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/about">)
  * "About us" as short themed blocks instead of one long text. Only facts from the network's own materials:
  * legal entity and founding year, mission, GPP certificate and specialists, product range, where the pharmacies
  * are, and how ordering on this site works. No invented history, numbers or awards.
+ * The cards only inform (sal-static-card: ordinary arrow cursor, text stays selectable); the two actions are the
+ * buttons inside the last two cards.
  */
 export default async function AboutPage({ params }: PageProps<"/[locale]/about">) {
   const { locale } = await params;
@@ -40,7 +42,7 @@ export default async function AboutPage({ params }: PageProps<"/[locale]/about">
         </header>
 
         {/* Who we are: the one highlighted block. */}
-        <section aria-labelledby="about-who" data-home-reveal className="relative mt-8 overflow-hidden rounded-[var(--radius-2xl)] bg-brand-800 p-6 text-white sm:p-8 md:p-10">
+        <section aria-labelledby="about-who" data-home-reveal className="sal-static-card relative mt-8 overflow-hidden rounded-[var(--radius-2xl)] bg-brand-800 p-6 text-white sm:p-8 md:p-10">
           <div className="pointer-events-none absolute -right-10 -bottom-12 w-56 opacity-15 sm:w-72" aria-hidden="true">
             <Image src="/brand/salamat-mark.png" alt="" width={300} height={300} className="h-auto w-full brightness-0 invert" />
           </div>
@@ -56,7 +58,7 @@ export default async function AboutPage({ params }: PageProps<"/[locale]/about">
         {/* Mission, quality, range. */}
         <ul className="sal-home-grid mt-4 grid gap-4 md:grid-cols-3">
           {cards.map((c, i) => (
-            <li key={c.title} data-home-reveal className="flex flex-col rounded-[var(--radius-2xl)] border border-line bg-white p-5 shadow-[var(--shadow-card)] sm:p-6">
+            <li key={c.title} data-home-reveal className="sal-static-card flex flex-col rounded-[var(--radius-2xl)] border border-line bg-white p-5 shadow-[var(--shadow-card)] sm:p-6">
               <span className="grid size-11 place-items-center rounded-full bg-brand-50 text-brand-700" aria-hidden="true">
                 <Icon name={c.icon} size={22} />
               </span>
@@ -70,7 +72,7 @@ export default async function AboutPage({ params }: PageProps<"/[locale]/about">
 
         {/* Where to find us and how ordering works — each with its next step. */}
         <div className="sal-home-grid mt-4 grid gap-4 md:grid-cols-2">
-          <section aria-labelledby="about-pharmacies" data-home-reveal className="flex flex-col gap-4 rounded-[var(--radius-2xl)] bg-surface p-5 sm:p-6">
+          <section aria-labelledby="about-pharmacies" data-home-reveal className="sal-static-card flex flex-col gap-4 rounded-[var(--radius-2xl)] bg-surface p-5 sm:p-6">
             <div className="flex items-start gap-3">
               <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-brand-700" aria-hidden="true">
                 <Icon name="pin" size={22} />
@@ -86,7 +88,7 @@ export default async function AboutPage({ params }: PageProps<"/[locale]/about">
               {t.about.pharmaciesCta}
             </ButtonLink>
           </section>
-          <section aria-labelledby="about-help" data-home-reveal className="flex flex-col gap-4 rounded-[var(--radius-2xl)] bg-surface p-5 sm:p-6">
+          <section aria-labelledby="about-help" data-home-reveal className="sal-static-card flex flex-col gap-4 rounded-[var(--radius-2xl)] bg-surface p-5 sm:p-6">
             <div className="flex items-start gap-3">
               <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-brand-700" aria-hidden="true">
                 <Icon name="search" size={22} />

@@ -56,7 +56,7 @@ export default async function ImportPage() {
       <Card title="История импорта">
         <Table head={["Дата", "Файл", "Источник", "Сотрудник", "Строк", "Новых", "Изменено", "Без изм.", "Отклонено", "Статус"]} empty={jobs.length ? undefined : "Импортов ещё не было"}>
           {jobs.map((j) => (
-            <tr key={j.id} className="hover:bg-surface/60">
+            <tr key={j.id}>
               <Td className="whitespace-nowrap"><Link href={`/admin/import/${j.id}`} className="font-medium text-brand-700 hover:underline">{formatDateTime(j.createdAt)}</Link></Td>
               <Td className="max-w-56 truncate">{j.fileName}</Td>
               <Td className="text-xs">{j.source.isDemo ? "ДЕМО" : j.source.name}</Td>

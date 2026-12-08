@@ -3,6 +3,7 @@ import { requireStaffPage } from "@/server/auth/session";
 import { prisma } from "@/server/db";
 import { formatDateTime } from "@/lib/format";
 import { AdminPagination, PageHeader, Table, Td, inputCls } from "@/components/admin/ui";
+import { PendingSubmit } from "@/components/admin/PendingSubmit";
 
 export const metadata = { title: "История изменений" };
 const PAGE = 50;
@@ -31,7 +32,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
         <label className="flex flex-col gap-1 text-sm">Сотрудник
           <select name="user" defaultValue={userId} className={inputCls}><option value="">Все</option>{users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
         </label>
-        <button className="h-10 rounded-[var(--radius-md)] bg-brand-600 px-4 text-sm font-semibold text-white">Показать</button>
+        <PendingSubmit>Показать</PendingSubmit>
       </form>
       <Table head={["Когда", "Кто", "Действие", "Объект", "Описание", "Изменения"]} empty={logs.length ? undefined : "Записей нет"}>
         {logs.map((l) => (

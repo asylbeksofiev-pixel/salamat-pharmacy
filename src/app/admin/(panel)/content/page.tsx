@@ -43,7 +43,7 @@ export default async function ContentAdmin() {
           {faq.map((f) => (
             <li key={f.id}>
               <details className="rounded-[var(--radius-md)] border border-line">
-                <summary className="cursor-pointer px-4 py-2.5 font-medium">{f.questionRu}{!f.isPublished ? <span className="ml-2 text-xs text-muted">скрыт</span> : null}</summary>
+                <summary className="sal-disclosure cursor-pointer px-4 py-2.5 font-medium">{f.questionRu}{!f.isPublished ? <span className="ml-2 text-xs text-muted">скрыт</span> : null}</summary>
                 <div className="flex flex-col gap-3 border-t border-line p-4">
                   <AdminForm action={saveFaq.bind(null, f.id)}>{faqFields(f)}</AdminForm>
                   <AdminForm action={deleteFaq.bind(null, f.id)} submitLabel="Удалить" submitVariant="ghost" inline confirm="Удалить вопрос?" />
@@ -53,7 +53,7 @@ export default async function ContentAdmin() {
           ))}
         </ul>
         <details className="mt-4 rounded-[var(--radius-md)] border border-dashed border-line-strong">
-          <summary className="cursor-pointer px-4 py-2.5 font-semibold text-brand-700">+ Добавить вопрос</summary>
+          <summary className="sal-disclosure cursor-pointer px-4 py-2.5 font-semibold text-brand-700">+ Добавить вопрос</summary>
           <div className="border-t border-line p-4"><AdminForm action={saveFaq.bind(null, null)} submitLabel="Добавить" resetOnSuccess>{faqFields()}</AdminForm></div>
         </details>
       </Card>

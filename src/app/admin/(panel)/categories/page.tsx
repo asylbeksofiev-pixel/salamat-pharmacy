@@ -36,7 +36,7 @@ export default async function CategoriesPage() {
           {[...ordered, ...orphans].map((c) => (
             <li key={c.id} className={c.parentId ? "ml-6" : ""}>
               <details className="rounded-[var(--radius-md)] border border-line">
-                <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+                <summary className="sal-disclosure flex cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-2.5">
                   <span className="font-medium">{c.nameRu}{c.nameKk ? <span className="ml-2 text-sm text-muted">/ {c.nameKk}</span> : null}{!c.isActive ? <span className="ml-2 text-xs text-accent-600">скрыта</span> : null}</span>
                   <span className="text-xs text-muted">/{c.slug} · товаров: {c._count.products}</span>
                 </summary>
