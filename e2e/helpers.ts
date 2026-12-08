@@ -6,7 +6,8 @@ export const db = new PrismaClient({ datasources: { db: { url: process.env.E2E_D
 export async function selectPharmacy(page: Page, addressPart: RegExp) {
   await page.getByRole("button", { name: /Выбрать аптеку|Ваша аптека/ }).first().click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: addressPart }).click();
+  await dialog.locator("li[data-pharmacy-id]", { hasText: addressPart }).getByRole("button").click();
+  await dialog.getByRole("button", { name: "Выбрать эту аптеку", exact: true }).click();
   const confirm = page.getByRole("dialog").getByRole("button", { name: "Сменить" });
   if (await confirm.isVisible().catch(() => false)) await confirm.click();
   await expect(page.locator("header").getByText(addressPart).first()).toBeVisible();

@@ -5,11 +5,12 @@ import { ViewTransition } from "react";
 import { notFound } from "next/navigation";
 import { cityName as localizedCityName, getDictionary, isLocale, localeTags, locales, type Locale } from "@/lib/i18n";
 import { getCategoryTree } from "@/server/catalog";
-import { getPharmacies, getSelectedPharmacy } from "@/server/pharmacies";
+import { getPharmacies, getSelectedPharmacy, hasStaleSelection } from "@/server/pharmacies";
 import { getSettings } from "@/server/settings";
 import { env } from "@/server/env";
 import { prisma } from "@/server/db";
 import { getStorefrontState } from "@/server/storefront";
+import { geocoderProvider, suggestionsAvailable } from "@/server/geocode";
 import { SiteProvider, type PickerPharmacy } from "@/components/site/SiteProvider";
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
@@ -54,10 +55,11 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
   if (!isLocale(raw)) notFound();
   const locale: Locale = raw;
   const t = getDictionary(locale);
-  const [tree, pharmacies, selected, settings, city, store] = await Promise.all([
+  const [tree, pharmacies, selected, stale, settings, city, store] = await Promise.all([
     getCategoryTree(locale),
     getPharmacies(locale),
     getSelectedPharmacy(locale),
+    hasStaleSelection(locale),
     getSettings(),
     prisma.city.findFirst({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
     getStorefrontState(),
@@ -69,6 +71,10 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
     phones: p.phones,
     open: p.openStatus ? p.openStatus.open : null,
     acceptsOrders: p.acceptsOrders,
+    city: p.city,
+    lat: p.latitude,
+    lng: p.longitude,
+    href: `/pharmacies/${p.slug}`,
   });
   // Navigation lists only sections that contain products; with no category data the catalogue is one list.
   const categories = tree.roots
@@ -96,6 +102,8 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
           helpline={settings.helpline.phone}
           showDemo={env.showDemoData}
           orderingEnabled={store.orderingEnabled}
+          stalePharmacy={stale}
+          pickerConfig={{ provider: geocoderProvider(), suggestions: suggestionsAvailable(), mapsKey: env.yandexMapsKey }}
         >
           {env.showDemoData ? (
             <div className="bg-warn-50 text-warn-700">

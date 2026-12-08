@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/server/db";
-import { geocodeCandidates, geocoderProvider, GeocoderUnavailableError, inArea, type GeoPoint } from "@/server/geocode";
+import { addressOutsideArea, geocodeCandidates, geocoderProvider, GeocoderUnavailableError, inArea, type GeoPoint } from "@/server/geocode";
 import { memoryRateLimit } from "@/server/rate-limit";
 import { clientIpFrom, hashIdentifier, isSameOrigin, readJsonLimited } from "@/server/request";
 import { distanceKm } from "@/lib/geo";
@@ -35,7 +35,11 @@ export async function POST(req: Request) {
     const given = parsed.data.point;
     if (given && !inArea(given.lat, given.lng)) return NextResponse.json({ error: "not_found" }, { status: 404 });
     const found: GeoPoint[] = given ? [{ ...given, label: parsed.data.address }] : await geocodeCandidates(parsed.data.address.slice(0, 120), parsed.data.locale, parsed.data.uri);
-    if (!found.length) return NextResponse.json({ error: "not_found" }, { status: 404 });
+    if (!found.length) {
+      // Say "outside the service area" only for a precise place in Kazakhstan that is not in Astana or its suburbs.
+      const outside = !given && (await addressOutsideArea(parsed.data.address, parsed.data.locale));
+      return NextResponse.json({ error: outside ? "outside_area" : "not_found" }, { status: 404 });
+    }
     // Several different places match: the visitor chooses one (it comes back as `point`), no distances are guessed.
     if (found.length > 1) {
       return NextResponse.json(

@@ -17,6 +17,7 @@ import {
 } from "react";
 import { useSite } from "../site/SiteProvider";
 import { SelectPharmacyButton } from "../catalog/SelectPharmacyButton";
+import { YandexJsMap } from "./YandexJsMap";
 import { Icon } from "../icons";
 import { cn } from "../ui/cn";
 import { formatPhone, telHref } from "@/lib/format";
@@ -69,6 +70,12 @@ export function PharmacyMap({
   locate: locateEnabled = true,
   openFirst = false,
   className,
+  activeId,
+  onActiveChange,
+  mapsKey = "",
+  origin = null,
+  originLabel,
+  compact = false,
 }: {
   pharmacies: MapPharmacy[];
   selectedId?: string | null;
@@ -77,13 +84,36 @@ export function PharmacyMap({
   /** Centre the map on the first pharmacy (pharmacy page). */
   openFirst?: boolean;
   className?: string;
+  /**
+   * Controlled mode (pharmacy picker): the highlighted pharmacy comes from the parent and a marker press is reported
+   * through onActiveChange, so the list and the map always show the same pharmacy.
+   */
+  activeId?: string | null;
+  onActiveChange?: (id: string | null) => void;
+  /** Yandex JavaScript API key: with it the map is interactive (markers can be pressed); without it the keyless widget is used. */
+  mapsKey?: string;
+  /** Searched address, drawn on the interactive map only. */
+  origin?: { lat: number; lng: number } | null;
+  originLabel?: string;
+  /** Shorter map (inside the picker, where the list must stay reachable on a phone). */
+  compact?: boolean;
 }) {
   const { t, locale } = useSite();
   const box = useRef<HTMLDivElement>(null);
   // Pharmacy the map is centred on; null shows all pharmacies.
-  const [focus, setFocus] = useState<string | null>(
+  const [ownFocus, setOwnFocus] = useState<string | null>(
     openFirst || pharmacies.length === 1 ? (pharmacies[0]?.id ?? null) : null,
   );
+  const controlled = activeId !== undefined;
+  const focus = controlled ? activeId : ownFocus;
+  const setFocus = (id: string | null) => {
+    if (controlled) onActiveChange?.(id);
+    else setOwnFocus(id);
+  };
+  // Interactive map when a key is configured; if its script fails, the keyless widget takes over.
+  const [jsFailed, setJsFailed] = useState(false);
+  const [jsReady, setJsReady] = useState(false);
+  const useJs = !!mapsKey && !jsFailed;
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
     "loading",
   );
@@ -121,13 +151,13 @@ export function PharmacyMap({
     setStatus("loading");
   }
   useEffect(() => {
-    if (!mapOn || status !== "loading") return;
+    if (!mapOn || useJs || status !== "loading") return;
     const timer = setTimeout(
       () => setStatus((s) => (s === "loading" ? "error" : s)),
       LOAD_TIMEOUT_MS,
     );
     return () => clearTimeout(timer);
-  }, [mapOn, status, src]);
+  }, [mapOn, status, src, useJs]);
 
   const locating = useRef(false);
   const locate = useCallback(() => {
@@ -144,7 +174,7 @@ export function PharmacyMap({
         const user = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         const n = nearest(user, pharmacies);
         setGeo({ state: "done", user, nearest: n });
-        if (n) setFocus(n.point.id);
+        if (n) setOwnFocus(n.point.id);
       },
       (err) => {
         locating.current = false;
@@ -188,7 +218,9 @@ export function PharmacyMap({
   };
 
   const n = geo.state === "done" ? geo.nearest : null;
-  const ready = status === "ready" && loadedSrc === src;
+  const ready = useJs ? jsReady : status === "ready" && loadedSrc === src;
+  const heights = compact ? "h-[260px] sm:h-[320px]" : "h-[320px] sm:h-[400px] lg:h-[460px]";
+  const minHeights = compact ? "min-h-[260px]" : "min-h-[320px] sm:min-h-[400px] lg:min-h-[460px]";
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
@@ -223,7 +255,7 @@ export function PharmacyMap({
         className="relative isolate overflow-hidden rounded-[var(--radius-2xl)] border border-line bg-surface"
       >
         {!mapOn ? (
-          <div className="flex min-h-[320px] flex-col items-center justify-center gap-4 p-6 text-center sm:min-h-[400px] lg:min-h-[460px]">
+          <div className={cn("flex flex-col items-center justify-center gap-4 p-6 text-center", minHeights)}>
             <Icon name="pin" size={32} className="text-brand-300" />
             {focused ? (
               <p className="font-semibold break-words text-ink">
@@ -256,6 +288,22 @@ export function PharmacyMap({
               </a>
             </div>
           </div>
+        ) : useJs ? (
+          <YandexJsMap
+            apiKey={mapsKey}
+            locale={locale}
+            points={pharmacies.map((p) => ({ id: p.id, address: p.address, lat: p.lat, lng: p.lng }))}
+            activeId={focus}
+            origin={origin}
+            originLabel={originLabel}
+            onSelect={(id) => setFocus(id)}
+            onReady={() => setJsReady(true)}
+            onFailed={() => {
+              setJsFailed(true);
+              setStatus("loading");
+            }}
+            className={cn("w-full transition-opacity duration-300", heights, ready ? "opacity-100" : "opacity-0")}
+          />
         ) : (
           <iframe
             key={src}
@@ -268,7 +316,8 @@ export function PharmacyMap({
               setStatus("ready");
             }}
             className={cn(
-              "block h-[320px] w-full border-0 transition-opacity duration-300 sm:h-[400px] lg:h-[460px]",
+              "block w-full border-0 transition-opacity duration-300",
+              heights,
               ready ? "opacity-100" : "opacity-0",
             )}
           />
