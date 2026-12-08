@@ -1,15 +1,14 @@
 "use client";
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import type { Dictionary, Locale } from "@/lib/i18n";
 import { fmt, localizedPath } from "@/lib/i18n/config";
 import { ToastProvider, useToast } from "../ui/Toast";
-import { Drawer, Modal } from "../ui/Dialog";
+import { Modal } from "../ui/Dialog";
 import { Button } from "../ui/Button";
-import { Icon } from "../icons";
-import { cn } from "../ui/cn";
 import { cartStore } from "@/lib/client/stores";
-import { formatPhone, telHref } from "@/lib/format";
+import { promptDue, rememberPrompt } from "@/lib/pharmacy-prompt";
+import { PharmacyPicker, type PickerMode } from "../pharmacy/PharmacyPicker";
 
 export interface PickerPharmacy {
   id: string;
@@ -18,6 +17,20 @@ export interface PickerPharmacy {
   phones: string[];
   open: boolean | null;
   acceptsOrders: boolean;
+  city: string;
+  /** Branch coordinates (public data); null when not confirmed yet. */
+  lat: number | null;
+  lng: number | null;
+  /** Pharmacy page, without the language prefix. */
+  href: string;
+}
+
+/** Address search and map settings decided on the server (no secrets: the maps key is a browser key, restricted by site). */
+export interface PickerConfig {
+  provider: "yandex" | "nominatim" | "off";
+  suggestions: boolean;
+  /** Yandex JavaScript API key; empty = keyless map widget. */
+  mapsKey: string;
 }
 
 interface SiteContextValue {
@@ -29,9 +42,24 @@ interface SiteContextValue {
   showDemo: boolean;
   /** Cart and pickup requests are available (priced SKUs, or catalogue products sent "to be confirmed"). */
   orderingEnabled: boolean;
+  pickerConfig: PickerConfig;
   openPharmacyPicker: () => void;
   selectPharmacy: (id: string) => Promise<void>;
   href: (path: string) => string;
+}
+
+const AUTO_DELAY_MS = 700;
+const AUTO_RETRY_MS = 2_000;
+/** Pages where a popup would interrupt an order: cart, checkout, order status. */
+const BUSY_PAGE = /\/(cart|checkout|order)(\/|$)/;
+
+/** The visitor is in the middle of something: typing, another dialog, or the tab is in the background. */
+function visitorBusy(): boolean {
+  if (document.visibilityState === "hidden") return true;
+  if (document.querySelector("dialog[open]")) return true;
+  const el = document.activeElement;
+  if (!(el instanceof HTMLElement)) return false;
+  return el.isContentEditable || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && !["button", "checkbox", "radio", "submit", "reset"].includes(el.type));
 }
 
 const SiteContext = createContext<SiteContextValue | null>(null);
@@ -50,6 +78,9 @@ export function SiteProvider(props: {
   helpline: string;
   showDemo: boolean;
   orderingEnabled: boolean;
+  /** The browser holds a pharmacy that is closed or removed: the visitor is asked to choose another. */
+  stalePharmacy: boolean;
+  pickerConfig: PickerConfig;
   children: ReactNode;
 }) {
   return (
@@ -59,11 +90,16 @@ export function SiteProvider(props: {
   );
 }
 
-function SiteInner({ locale, t, pharmacy, pharmacies, helpline, showDemo, orderingEnabled, children }: Parameters<typeof SiteProvider>[0]) {
+function SiteInner({ locale, t, pharmacy, pharmacies, helpline, showDemo, orderingEnabled, stalePharmacy, pickerConfig, children }: Parameters<typeof SiteProvider>[0]) {
   const router = useRouter();
   const toast = useToast();
+  const pathname = usePathname();
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const [pickerMode, setPickerMode] = useState<PickerMode>("change");
+  // The dialog opens by itself at most once per page load, and only when lib/pharmacy-prompt says the hour is over.
+  const autoShown = useRef(false);
+  // The dialog on screen was opened automatically: closing or confirming it restarts the hour.
+  const autoOpen = useRef(false);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
@@ -77,6 +113,10 @@ function SiteInner({ locale, t, pharmacy, pharmacies, helpline, showDemo, orderi
           body: JSON.stringify({ pharmacyId: id }),
         });
         if (!res.ok) throw new Error();
+        if (autoOpen.current) {
+          autoOpen.current = false;
+          rememberPrompt();
+        }
         setPickerOpen(false);
         setConfirmId(null);
         const p = pharmacies.find((x) => x.id === id);
@@ -94,6 +134,10 @@ function SiteInner({ locale, t, pharmacy, pharmacies, helpline, showDemo, orderi
   const selectPharmacy = useCallback(
     async (id: string) => {
       if (pharmacy?.id === id) {
+        if (autoOpen.current) {
+          autoOpen.current = false;
+          rememberPrompt();
+        }
         setPickerOpen(false);
         return;
       }
@@ -107,6 +151,48 @@ function SiteInner({ locale, t, pharmacy, pharmacies, helpline, showDemo, orderi
     [doSelect, pharmacy],
   );
 
+  // Automatic showing (see lib/pharmacy-prompt): on the first visit, then not more often than once an hour, counted
+  // from the last automatic show or its closing. Never on the cart, checkout and order pages, never over another
+  // dialog and never while the visitor is typing: then it waits and tries again. Nothing is requested from the
+  // browser or from maps services here.
+  //   * no pharmacy → the full picker ("Choose a pharmacy");
+  //   * the saved pharmacy is closed or removed → the picker that says so;
+  //   * a pharmacy is chosen → the short "Your pharmacy: …" card (Continue / Change), the choice is kept.
+  const hasPharmacy = pharmacy !== null;
+  useEffect(() => {
+    if (autoShown.current || pickerOpen) return;
+    if (BUSY_PAGE.test(pathname ?? "")) return;
+    let timer = 0;
+    const attempt = () => {
+      if (!promptDue()) return;
+      if (visitorBusy()) {
+        timer = window.setTimeout(attempt, AUTO_RETRY_MS);
+        return;
+      }
+      autoShown.current = true;
+      autoOpen.current = true;
+      rememberPrompt();
+      setPickerMode(hasPharmacy ? "current" : stalePharmacy ? "stale" : "first");
+      setPickerOpen(true);
+    };
+    timer = window.setTimeout(attempt, AUTO_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [hasPharmacy, stalePharmacy, pathname, pickerOpen]);
+
+  const closePicker = useCallback(() => {
+    setPickerOpen(false);
+    // Closing is respected: the header chip stays the way back, and the hour starts again from now.
+    if (autoOpen.current) {
+      autoOpen.current = false;
+      rememberPrompt();
+    }
+  }, []);
+
+  const openPharmacyPicker = useCallback(() => {
+    setPickerMode(!hasPharmacy && stalePharmacy ? "stale" : "change");
+    setPickerOpen(true);
+  }, [hasPharmacy, stalePharmacy]);
+
   const value = useMemo<SiteContextValue>(
     () => ({
       locale,
@@ -116,80 +202,18 @@ function SiteInner({ locale, t, pharmacy, pharmacies, helpline, showDemo, orderi
       helpline,
       showDemo,
       orderingEnabled,
-      openPharmacyPicker: () => setPickerOpen(true),
+      pickerConfig,
+      openPharmacyPicker,
       selectPharmacy,
       href: (path: string) => localizedPath(locale, path),
     }),
-    [locale, t, pharmacy, pharmacies, helpline, showDemo, orderingEnabled, selectPharmacy],
+    [locale, t, pharmacy, pharmacies, helpline, showDemo, orderingEnabled, pickerConfig, openPharmacyPicker, selectPharmacy],
   );
-
-  const q = query.trim().toLowerCase();
-  const filtered = q ? pharmacies.filter((p) => p.address.toLowerCase().includes(q)) : pharmacies;
 
   return (
     <SiteContext.Provider value={value}>
       {children}
-      <Drawer
-        open={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        title={t.pharmacy.pickerTitle}
-        description={t.pharmacy.pickerHint}
-        closeLabel={t.common.close}
-      >
-        <label htmlFor="picker-search" className="sr-only">
-          {t.pharmacy.searchLabel}
-        </label>
-        <div className="relative mb-4">
-          <Icon name="search" size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
-          <input
-            id="picker-search"
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t.pharmacy.searchPlaceholder}
-            className="h-11 w-full rounded-[var(--radius-md)] border border-line-strong pr-3 pl-10 focus:border-brand-600 focus:outline-3 focus:outline-brand-600/25"
-          />
-        </div>
-        {filtered.length === 0 ? <p className="py-6 text-center text-muted">{t.pharmacy.notFound}</p> : null}
-        <ul className="flex flex-col gap-2" aria-label={t.pharmacy.title}>
-          {filtered.map((p) => {
-            const selected = pharmacy?.id === p.id;
-            return (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  onClick={() => selectPharmacy(p.id)}
-                  disabled={pendingId !== null}
-                  aria-pressed={selected}
-                  className={cn(
-                    "flex w-full items-start gap-3 rounded-[var(--radius-lg)] border p-3.5 text-left transition-colors",
-                    selected ? "border-brand-600 bg-brand-50" : "border-line hover:border-brand-600",
-                  )}
-                >
-                  <Icon name={selected ? "checkCircle" : "pin"} size={20} className={cn("mt-0.5 shrink-0", selected ? "text-brand-600" : "text-muted")} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold text-ink">{p.address}</span>
-                    <span className="mt-0.5 block text-sm text-muted">
-                      {p.phones[0] ? formatPhone(p.phones[0]) : null}
-                      {p.open !== null ? ` · ${p.open ? t.pharmacy.openNow : t.pharmacy.closedNow}` : ""}
-                    </span>
-                    {orderingEnabled && !p.acceptsOrders ? <span className="mt-1 block text-sm text-warn-700">{t.pharmacy.notAcceptingOrders}</span> : null}
-                  </span>
-                  <span className={cn("shrink-0 self-center text-sm font-semibold", selected ? "text-brand-700" : "text-brand-600")}>
-                    {pendingId === p.id ? t.common.loading : selected ? t.pharmacy.selected : t.pharmacy.select}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <p className="mt-4 text-sm text-muted">
-          {t.common.helpline}:{" "}
-          <a href={telHref(helpline)} className="font-semibold text-brand-700 underline-offset-2 hover:underline">
-            {formatPhone(helpline)}
-          </a>
-        </p>
-      </Drawer>
+      <PharmacyPicker open={pickerOpen} mode={pickerMode} pendingId={pendingId} onClose={closePicker} onChangeMode={setPickerMode} />
       <Modal
         open={confirmId !== null}
         onClose={() => setConfirmId(null)}

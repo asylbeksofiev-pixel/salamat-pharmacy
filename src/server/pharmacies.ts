@@ -96,6 +96,17 @@ export const getSelectedPharmacy = cache(async (locale: Locale): Promise<Pharmac
   return list.find((p) => p.id === id) ?? null;
 });
 
+/**
+ * True when the browser still holds a pharmacy that is closed or removed (the cookie id matches no active pharmacy):
+ * the site then asks the visitor to choose another one.
+ */
+export const hasStaleSelection = cache(async (locale: Locale): Promise<boolean> => {
+  const jar = await cookies();
+  const id = jar.get(PHARMACY_COOKIE)?.value;
+  if (!id) return false;
+  return (await getSelectedPharmacy(locale)) === null;
+});
+
 /** Links to Yandex Maps: a route by car and the place itself; without coordinates both search the address. */
 export function routeLinks(p: { addressRu: string; cityRu: string; latitude: number | null; longitude: number | null }): { route: string; place: string } {
   if (p.latitude !== null && p.longitude !== null) {

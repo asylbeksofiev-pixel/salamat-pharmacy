@@ -9,13 +9,18 @@ const imageHosts = (process.env.IMAGE_HOSTS ?? "")
 
 // Content Security Policy for production. Next.js injects inline bootstrap scripts, hence 'unsafe-inline';
 // no third-party scripts are loaded. The pharmacy map is the official Yandex Maps widget in an iframe (frame-src).
+// With YANDEX_MAPS_API_KEY the pharmacy picker may load the Yandex JavaScript API (only after the visitor presses
+// "Show map"): its script, tiles and requests are then allowed. Without the key the policy stays as strict as before.
+const mapsApi = process.env.YANDEX_MAPS_API_KEY ? " https://api-maps.yandex.ru" : "";
+const mapsConnect = process.env.YANDEX_MAPS_API_KEY ? " https://api-maps.yandex.ru https://*.maps.yandex.net https://yandex.ru https://yandex.kz" : "";
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  `script-src 'self' 'unsafe-inline'${mapsApi}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  `connect-src 'self'${mapsConnect}`,
+  ...(mapsApi ? ["worker-src 'self' blob:"] : []),
   "frame-src https://yandex.kz https://yandex.ru",
   "frame-ancestors 'self'",
   "base-uri 'self'",

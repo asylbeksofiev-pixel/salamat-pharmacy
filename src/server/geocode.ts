@@ -35,6 +35,10 @@ const cache = new Map<string, { at: number; value: GeoPoint[] }>();
 const CACHE_TTL_MS = 24 * 3600_000;
 const CACHE_MAX = 500;
 
+// Yandex Geocoder terms allow keeping answers only on a paid licence (up to 30 days), so Yandex answers are cached
+// only when the owner confirms that with YANDEX_GEOCODER_CACHE=1. The OpenStreetMap service encourages caching.
+const yandexMayCache = () => env.geocoder.yandexCacheAllowed;
+
 function cacheGet(key: string): GeoPoint[] | undefined {
   const hit = cache.get(key);
   if (!hit) return undefined;
@@ -96,32 +100,35 @@ async function nominatim(query: string, lang: string): Promise<GeoPoint[]> {
 const YANDEX_KINDS = new Set(["house", "street", "entrance", "metro", "district", "route", "station", "airport", "vegetation", "hydro", "other"]);
 const YANDEX_LANG: Record<string, string> = { ru: "ru_RU", kk: "kk_KZ", en: "en_US" };
 
-async function yandex(query: string, lang: string, uri?: string): Promise<GeoPoint[]> {
+async function yandex(query: string, lang: string, uri?: string, bounded = true): Promise<(GeoPoint & { country?: string })[]> {
   const params = new URLSearchParams({
     apikey: env.geocoder.yandexGeocoderKey,
     format: "json",
     lang: YANDEX_LANG[lang.slice(0, 2)] ?? "ru_RU",
-    results: uri ? "1" : String(MAX_CANDIDATES),
-    bbox: `${AREA.west},${AREA.south}~${AREA.east},${AREA.north}`,
-    rspn: "1",
+    results: uri ? "1" : bounded ? String(MAX_CANDIDATES) : "1",
   });
+  if (bounded) {
+    params.set("bbox", `${AREA.west},${AREA.south}~${AREA.east},${AREA.north}`);
+    params.set("rspn", "1");
+  }
   if (uri) params.set("uri", uri);
   else params.set("geocode", query);
   const res = await fetch(`https://geocode-maps.yandex.ru/v1/?${params}`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6000), cache: "no-store" });
   if (!res.ok) throw new GeocoderUnavailableError(`yandex ${res.status}`);
   const data = (await res.json()) as {
-    response?: { GeoObjectCollection?: { featureMember?: { GeoObject?: { name?: string; description?: string; Point?: { pos?: string }; metaDataProperty?: { GeocoderMetaData?: { text?: string; kind?: string } } } }[] } };
+    response?: { GeoObjectCollection?: { featureMember?: { GeoObject?: { name?: string; description?: string; Point?: { pos?: string }; metaDataProperty?: { GeocoderMetaData?: { text?: string; kind?: string; Address?: { country_code?: string } } } } }[] } };
   };
-  const out: GeoPoint[] = [];
+  const out: (GeoPoint & { country?: string })[] = [];
   for (const member of data.response?.GeoObjectCollection?.featureMember ?? []) {
     const obj = member?.GeoObject;
     const [lng, lat] = String(obj?.Point?.pos ?? "").split(" ").map(Number);
     const meta = obj?.metaDataProperty?.GeocoderMetaData;
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inArea(lat, lng)) continue;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || (bounded && !inArea(lat, lng))) continue;
     // "locality"/"province"/"country" mean only the city was recognised: no honest distance from that.
-    if (meta?.kind && !YANDEX_KINDS.has(meta.kind)) continue;
+    // (For the "outside the area" check a whole city is enough: Almaty is clearly not Astana.)
+    if (meta?.kind && !YANDEX_KINDS.has(meta.kind) && (bounded || meta.kind !== "locality")) continue;
     const label = (meta?.text || [obj?.name, obj?.description].filter(Boolean).join(", ") || query).replace(/^Казахстан,\s*|^Қазақстан,\s*|^Kazakhstan,\s*/i, "");
-    out.push({ lat, lng, label });
+    out.push({ lat, lng, label, country: meta?.Address?.country_code });
   }
   return out;
 }
@@ -153,7 +160,8 @@ export async function geocodeCandidates(raw: string, lang: "ru" | "kk" | "en", u
   // A picked Yandex suggestion carries its object URI: the geocoder resolves exactly that object.
   const byUri = provider === "yandex" && uri ? uri : null;
   const key = `${provider}:${lang}:${byUri ?? query.toLowerCase()}`;
-  const cached = cacheGet(key);
+  const cacheable = provider !== "yandex" || yandexMayCache();
+  const cached = cacheable ? cacheGet(key) : undefined;
   if (cached !== undefined) return cached;
   const find = provider === "yandex" ? yandex : nominatim;
   let result: GeoPoint[];
@@ -166,9 +174,38 @@ export async function geocodeCandidates(raw: string, lang: "ru" | "kk" | "en", u
     if (e instanceof GeocoderUnavailableError) throw e;
     throw new GeocoderUnavailableError((e as Error).name);
   }
-  result = distinctPlaces(result);
-  cacheSet(key, result);
+  result = distinctPlaces(result).map(({ lat, lng, label }) => ({ lat, lng, label }));
+  if (cacheable) cacheSet(key, result);
   return result;
+}
+
+/**
+ * True when the address is a precise place in Kazakhstan that lies outside Astana and its suburbs (the service area),
+ * so the visitor can be told that instead of "not found". One extra provider request, made only after a miss; any
+ * failure counts as "unknown" (false). Foreign places never count: a typo must not be called "outside the area".
+ */
+export async function addressOutsideArea(raw: string, lang: "ru" | "kk" | "en"): Promise<boolean> {
+  const provider = geocoderProvider();
+  if (provider === "off") return false;
+  const query = raw.replace(/\s+/g, " ").trim().slice(0, 120);
+  try {
+    if (provider === "yandex") {
+      const hits = await yandex(query, lang, undefined, false);
+      return hits.some((h) => h.country === "KZ" && !inArea(h.lat, h.lng));
+    }
+    await nominatimSlot();
+    const params = new URLSearchParams({ format: "jsonv2", limit: "1", countrycodes: "kz", "accept-language": lang === "en" ? "en" : "ru", q: query });
+    const data = (await fetchJson(`https://nominatim.openstreetmap.org/search?${params}`, {
+      "User-Agent": `SALAMAT pharmacy site (${env.appUrl})`,
+      Referer: env.appUrl,
+    })) as { lat?: string; lon?: string }[];
+    const hit = Array.isArray(data) ? data[0] : undefined;
+    const lat = Number(hit?.lat);
+    const lng = Number(hit?.lon);
+    return Number.isFinite(lat) && Number.isFinite(lng) && !inArea(lat, lng);
+  } catch {
+    return false;
+  }
 }
 
 export interface AddressSuggestion {
@@ -195,7 +232,7 @@ export async function suggestAddresses(raw: string, lang: "ru" | "kk" | "en"): P
   if (!suggestionsAvailable()) throw new GeocoderUnavailableError("suggest_off");
   const query = raw.replace(/\s+/g, " ").trim().slice(0, 120);
   const key = `${lang}:${query.toLowerCase()}`;
-  const hit = suggestCache.get(key);
+  const hit = yandexMayCache() ? suggestCache.get(key) : undefined;
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
   const params = new URLSearchParams({
     apikey: env.geocoder.yandexSuggestKey,
@@ -228,7 +265,9 @@ export async function suggestAddresses(raw: string, lang: "ru" | "kk" | "en"): P
     const uri = typeof it.uri === "string" && it.uri.length <= 500 ? it.uri : null;
     out.push({ label: label.slice(0, 160), point: null, uri });
   }
-  if (suggestCache.size >= CACHE_MAX) suggestCache.delete(suggestCache.keys().next().value!);
-  suggestCache.set(key, { at: Date.now(), value: out });
+  if (yandexMayCache()) {
+    if (suggestCache.size >= CACHE_MAX) suggestCache.delete(suggestCache.keys().next().value!);
+    suggestCache.set(key, { at: Date.now(), value: out });
+  }
   return out;
 }
